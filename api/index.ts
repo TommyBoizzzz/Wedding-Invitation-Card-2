@@ -5,6 +5,7 @@ import {
   createAdminCookie,
   getAdminLoginIpHash,
   hasAdminSession,
+  shouldUseSecureAdminCookie,
   verifyAdminPin,
 } from '../server/admin-auth.js';
 import {
@@ -193,13 +194,13 @@ export default async function handler(req: VercelRequest, res: ApiResponse) {
         return json(res, 401, { error: 'លេខកូដមិនត្រឹមត្រូវទេ! សូមព្យាយាមម្តងទៀត។' });
       }
       await clearAdminLoginFailures(ipHash);
-      res.setHeader('Set-Cookie', createAdminCookie());
+      res.setHeader('Set-Cookie', createAdminCookie(shouldUseSecureAdminCookie(req)));
       return json(res, 200, { authenticated: true });
     }
 
     if (path === 'admin/logout') {
       if (!requireMethod(req, res, 'POST')) return;
-      res.setHeader('Set-Cookie', clearAdminCookie());
+      res.setHeader('Set-Cookie', clearAdminCookie(shouldUseSecureAdminCookie(req)));
       return res.status(204).end();
     }
 

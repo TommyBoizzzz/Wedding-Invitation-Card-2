@@ -86,7 +86,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
     window.setTimeout(() => {
       onOpenInvitation?.();
-    }, shouldReduceMotion ? 0 : 1000);
+    }, shouldReduceMotion ? 0 : 650);
   };
 
   const petals = [

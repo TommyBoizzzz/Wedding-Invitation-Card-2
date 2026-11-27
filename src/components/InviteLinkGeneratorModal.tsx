@@ -113,27 +113,38 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07120b]/80 p-3 backdrop-blur-md sm:p-5">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-24 top-1/4 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-amber-300/10 blur-3xl" />
+      </div>
+      <div className="relative my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-[#b89a5d]/80 bg-[#20352a] text-[#f8f1df] shadow-[0_24px_80px_rgba(0,0,0,0.55),0_0_0_4px_rgba(208,173,90,0.08)] sm:max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 bg-amber-50/60">
+        <div className="relative flex items-center justify-between overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_100%_0%,rgba(208,173,90,0.16),transparent_38%),linear-gradient(135deg,#263d30,#1b2e23)] px-5 py-4 sm:px-6">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-5 -top-12 h-36 w-36 rounded-full border border-amber-100/10" />
           <div className="flex items-center gap-2">
-            <Link2 className="w-5 h-5 text-amber-700" />
-            <h3 className="text-base sm:text-lg font-bold text-amber-950 font-khmer-title">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-200/25 bg-amber-200/10">
+              <Link2 className="h-5 w-5 text-[#e7cd89]" />
+            </span>
+            <div className="relative">
+              <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-amber-200/75">Invitation link</p>
+              <h3 className="font-khmer-title text-base font-bold text-[#f5dfa4] sm:text-lg">
               តំណភ្ជាប់អញ្ជើញសម្រាប់ភ្ញៀវ
-            </h3>
+              </h3>
+            </div>
           </div>
           <button
             onClick={onClose}
             type="button"
-            className="p-1.5 rounded-full hover:bg-stone-200 text-stone-600 transition-colors"
+            aria-label="បិទប្រអប់"
+            className="relative rounded-xl border border-white/10 bg-white/5 p-2 text-white/60 transition hover:rotate-90 hover:border-amber-200/30 hover:bg-amber-200/10 hover:text-amber-100"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          <p className="text-xs text-stone-600 leading-relaxed">
+        <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+          <p className="text-xs leading-relaxed text-white/65">
             {guestId
               ? <>តំណភ្ជាប់នេះភ្ជាប់ជាមួយ Guest ID <strong>#{guestId}</strong>។ នៅពេលភ្ញៀវបើក Link ប្រព័ន្ធនឹងបង្ហាញឈ្មោះដែលបានរក្សាទុកសម្រាប់ភ្ញៀវនេះ។</>
               : 'តំណភ្ជាប់នេះត្រូវបានបង្កើតសម្រាប់ភ្ញៀវ។ នៅពេលភ្ញៀវបើក Link នោះ លិខិតអញ្ជើញនឹងបង្ហាញឈ្មោះរបស់គាត់ផ្ទាល់។'}
@@ -142,13 +153,13 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
           {/* Form */}
           <div className={`grid grid-cols-1 gap-3 ${guestId ? '' : 'sm:grid-cols-3'}`}>
             {!guestId && <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="mb-1 block text-xs font-semibold text-amber-100/80">
                 គោរមងារ / ស័ក្តិ
               </label>
               <select
                 value={honorific}
                 onChange={e => setHonorific(e.target.value)}
-                className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full rounded-xl border border-[#506552] bg-[#172a20] px-3 py-2 text-xs text-[#f8f1df] shadow-inner outline-none transition focus:border-[#d1b56b] focus:ring-2 focus:ring-[#d1b56b]/25 sm:text-sm"
               >
                 {GUEST_HONORIFICS.map((h, i) => (
                   <option key={i} value={h.value}>{h.label}</option>
@@ -157,7 +168,7 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
             </div>}
 
             <div className={guestId ? '' : 'sm:col-span-2'}>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
+              <label className="mb-1 block text-xs font-semibold text-amber-100/80">
                 ឈ្មោះភ្ញៀវកិត្តិយស <span className="text-red-500">*</span>
               </label>
               <input
@@ -166,14 +177,14 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
                 value={guestName}
                 onChange={e => setGuestName(e.target.value)}
                 placeholder="ឧ. លោក ហេង គីមហត និងភរិយា"
-                className="w-full px-3.5 py-2 bg-stone-50 border border-stone-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 font-semibold text-stone-900"
+                className="w-full rounded-xl border border-[#506552] bg-[#172a20] px-3.5 py-2 text-xs font-semibold text-[#f8f1df] shadow-inner outline-none transition placeholder:text-white/30 focus:border-[#d1b56b] focus:ring-2 focus:ring-[#d1b56b]/25 sm:text-sm"
               />
             </div>
           </div>
 
           {/* Generated Link Preview */}
-          <div className="space-y-2 bg-stone-50 p-3.5 rounded-2xl border border-stone-200">
-            <span className="text-[11px] font-bold text-stone-600 uppercase tracking-wider block">
+          <div className="space-y-2 rounded-2xl border border-white/10 bg-[#172a20] p-3.5 shadow-inner">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-100/75">
               តំណភ្ជាប់សម្រាប់ «{fullName || 'ភ្ញៀវ'}»{guestId ? ` · Guest ID #${guestId}` : ''}
             </span>
             <div className="flex items-center gap-2">
@@ -181,12 +192,12 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
                 type="text"
                 readOnly
                 value={inviteUrl}
-                className="flex-1 px-3 py-1.5 bg-white border border-stone-200 rounded-lg text-xs font-mono text-stone-800 focus:outline-none"
+                className="min-w-0 flex-1 rounded-lg border border-[#506552] bg-[#0f2117] px-3 py-1.5 font-mono text-xs text-amber-50 outline-none"
               />
               <button
                 onClick={handleCopyLink}
                 type="button"
-                className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-700 hover:bg-amber-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[#d1b56b] bg-gradient-to-r from-[#a17c35] to-[#d1b56b] px-3 py-1.5 text-xs font-bold text-[#1e2b21] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
               >
                 {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedLink ? 'បានចម្លង!' : 'ចម្លង Link'}</span>
@@ -196,7 +207,7 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
 
           {/* Quick Sharing Options */}
           <div className="space-y-2">
-            <span className="text-xs font-semibold text-stone-700 block">
+            <span className="block text-xs font-semibold text-amber-100/80">
               ចែករំលែកទៅកាន់ភ្ញៀវដោយផ្ទាល់៖
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -221,7 +232,7 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
               <button
                 onClick={handleCopyMessage}
                 type="button"
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-semibold transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
               >
                 {copiedMessage ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
                 <span>{copiedMessage ? 'បានចម្លងសារ!' : 'ចម្លងសារអញ្ជើញ'}</span>
@@ -231,44 +242,44 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
                 href={inviteUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 rounded-xl text-xs font-semibold transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white/80 transition-colors hover:border-amber-200/30 hover:bg-amber-200/10 hover:text-amber-100"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>បើកមើលតេស្ត</span>
               </a>
             </div>
             {messengerNotice && (
-              <p role="status" className="text-[11px] text-stone-600">
+              <p role="status" className="rounded-lg border border-emerald-300/15 bg-emerald-950/30 px-3 py-2 text-[11px] text-emerald-100/80">
                 {messengerNotice}
               </p>
             )}
           </div>
 
           {/* QR Code for Guest */}
-          <div className="flex flex-col sm:flex-row items-center gap-4 p-4 bg-amber-50/40 rounded-2xl border border-amber-200/80">
-            <div className="p-2 bg-white rounded-xl border border-stone-200 shadow-xs shrink-0">
+          <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#b89a5d]/45 bg-[radial-gradient(circle_at_100%_0%,rgba(208,173,90,0.12),transparent_48%),#172a20] p-4 sm:flex-row">
+            <div className="shrink-0 rounded-xl border border-[#b89a5d]/40 bg-white p-2 shadow-lg">
               {qrSrc ? (
                 <img src={qrSrc} alt="Guest QR" className="w-24 h-24 object-contain" />
               ) : (
-                <div className="w-24 h-24 flex items-center justify-center text-[10px] text-stone-400">
+                <div className="flex h-24 w-24 items-center justify-center text-[10px] text-stone-400">
                   QR
                 </div>
               )}
             </div>
 
-            <div className="flex-1 text-center sm:text-left space-y-2">
-              <h4 className="text-xs font-bold text-amber-950 font-khmer-title">
+            <div className="flex-1 space-y-2 text-center sm:text-left">
+              <h4 className="font-khmer-title text-xs font-bold text-[#f5dfa4]">
                 QR Code ផ្ទាល់ខ្លួនសម្រាប់ភ្ញៀវ៖ {fullName || 'ភ្ញៀវ'}
               </h4>
-              <p className="text-[11px] text-stone-500 leading-relaxed">
+              <p className="text-[11px] leading-relaxed text-white/60">
                 លោកអ្នកអាចទាញយក QR Code នេះដើម្បីបោះពុម្ពបិទលើធៀបការ ឬផ្ញើរូបភាព QR ឱ្យភ្ញៀវស្កេនចូលមើលបានភ្លាមៗ!
               </p>
               <button
                 onClick={handleDownloadQr}
                 type="button"
-                className="inline-flex items-center gap-1 px-3 py-1.5 bg-white hover:bg-stone-50 border border-amber-300 text-amber-900 rounded-lg text-xs font-medium shadow-xs transition-colors"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#b89a5d]/60 bg-amber-200/10 px-3 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-200/20"
               >
-                <Download className="w-3.5 h-3.5 text-amber-700" />
+                <Download className="h-3.5 w-3.5 text-amber-200" />
                 <span>ទាញយក QR Code នេះ</span>
               </button>
             </div>

@@ -14,6 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   getWishes,
+  getCachedWishes,
   addWish,
   incrementWishHearts,
   WishRecord,
@@ -42,11 +43,11 @@ interface WishesGuestbookProps {
 export const WishesGuestbook: React.FC<WishesGuestbookProps> = ({
   initialGuestName = '',
 }) => {
-  const [wishes, setWishes] = useState<WishRecord[]>([]);
+  const [wishes, setWishes] = useState<WishRecord[]>(() => getCachedWishes() || []);
   const [senderName, setSenderName] = useState(initialGuestName);
   const [relationship, setRelationship] = useState('មិត្តភក្តិ');
   const [message, setMessage] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => getCachedWishes() === null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [submitError, setSubmitError] = useState('');

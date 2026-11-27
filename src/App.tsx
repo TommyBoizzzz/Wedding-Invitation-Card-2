@@ -11,9 +11,10 @@ import { GratitudeSection } from './components/GratitudeSection';
 import { AudioPlayer } from './components/AudioPlayer';
 import { AdminPage } from './components/AdminPage';
 import { Heart } from 'lucide-react';
-import { formatGuestName, getGuestById } from './lib/sqlite';
+import { formatGuestName, getGuestById, getWishes } from './lib/sqlite';
 
 const INVITATION_OPENED_SESSION_KEY = 'wedding-invitation-opened';
+const GUEST_CACHE_KEY_PREFIX = 'wedding-guest-cache-v1';
 
 function hasOpenedInvitationThisSession(): boolean {
   return typeof window !== 'undefined' &&
@@ -28,6 +29,10 @@ function WeddingInvitationApp() {
 
   useEffect(() => {
     let cancelled = false;
+    void getWishes().catch(error => {
+      console.warn('Unable to prefetch wishes:', error);
+    });
+
     // Load a saved guest by ID, or support older name-based invite links.
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
@@ -37,9 +42,21 @@ function WeddingInvitationApp() {
         if (!Number.isSafeInteger(guestId) || guestId <= 0) {
           setGuestLookupError('This guest invitation link is invalid.');
         } else {
+          const guestCacheKey = `${GUEST_CACHE_KEY_PREFIX}:${guestId}`;
+          const cachedGuestName = window.sessionStorage.getItem(guestCacheKey);
+          if (cachedGuestName) setGuestName(cachedGuestName);
+
           void getGuestById(guestId)
             .then(guest => {
-              if (!cancelled) setGuestName(formatGuestName(guest));
+              if (!cancelled) {
+                const formattedName = formatGuestName(guest);
+                setGuestName(formattedName);
+                try {
+                  window.sessionStorage.setItem(guestCacheKey, formattedName);
+                } catch {
+                  // The API result still renders normally if storage is unavailable.
+                }
+              }
             })
             .catch(error => {
               if (cancelled) return;

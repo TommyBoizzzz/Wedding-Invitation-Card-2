@@ -35,14 +35,23 @@ export function getAdminLoginIpHash(req: VercelRequest): string {
   return createHmac('sha256', sessionSecret()).update(ip).digest('hex');
 }
 
-export function createAdminCookie(): string {
-  const payload = Buffer.from(JSON.stringify({ version: 1 })).toString('base64url');
-  const value = `${payload}.${sign(payload)}`;
-  return `${COOKIE_NAME}=${value}; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=${SESSION_MAX_AGE_SECONDS}`;
+export function shouldUseSecureAdminCookie(req: VercelRequest): boolean {
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  const proto = Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto;
+  if (typeof proto === 'string' && proto.trim()) {
+    return proto.split(',')[0].trim().toLowerCase() === 'https';
+  }
+  return process.env.NODE_ENV === 'production';
 }
 
-export function clearAdminCookie(): string {
-  return `${COOKIE_NAME}=; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=0`;
+export function createAdminCookie(secure = true): string {
+  const payload = Buffer.from(JSON.stringify({ version: 1 })).toString('base64url');
+  const value = `${payload}.${sign(payload)}`;
+  return `${COOKIE_NAME}=${value}; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Path=/api; Max-Age=${SESSION_MAX_AGE_SECONDS}`;
+}
+
+export function clearAdminCookie(secure = true): string {
+  return `${COOKIE_NAME}=; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Path=/api; Max-Age=0`;
 }
 
 export function hasAdminSession(req: VercelRequest): boolean {

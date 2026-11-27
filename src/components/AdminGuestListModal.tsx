@@ -14,6 +14,11 @@ import {
   Link2,
   ArrowLeft,
   Pencil,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react';
 import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
 import {
@@ -54,6 +59,8 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
   const [checkingSession, setCheckingSession] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
+  const [showPin, setShowPin] = useState<boolean>(false);
+  const [unlocking, setUnlocking] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'guests' | 'wishes'>('guests');
   const [wishes, setWishes] = useState<WishRecord[]>([]);
   const [guests, setGuests] = useState<GuestRecord[]>([]);
@@ -72,7 +79,12 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
   const [importing, setImporting] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [adminNotice, setAdminNotice] = useState<string>('');
-  const guestNameInputRef = useRef<HTMLInputElement>(null);
+  const [guestSuccess, setGuestSuccess] = useState<{
+    message: string;
+    guestName: string;
+    inviteGuestId?: number;
+  } | null>(null);
+  const guestHonorificInputRef = useRef<HTMLSelectElement>(null);
 
   const handleClose = () => {
     setAdminError('');
@@ -85,13 +97,22 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     onOpenInviteGenerator(guestName, guestId);
   };
 
+  const handleDismissGuestSuccess = (openInvite = false) => {
+    if (!guestSuccess) return;
+    const savedGuest = guestSuccess;
+    setGuestSuccess(null);
+    if (openInvite && savedGuest.inviteGuestId !== undefined) {
+      handleOpenInviteGenerator(savedGuest.guestName, savedGuest.inviteGuestId);
+    }
+  };
+
   const handleStartGuestCreation = () => {
     setEditingGuestId(null);
     setGuestForm({ name: '', honorific: '', phone: '', party_size: 1, notes: '' });
     setAdminError('');
     setGuestDialogOpen(true);
     setActiveTab('guests');
-    window.setTimeout(() => guestNameInputRef.current?.focus(), 0);
+    window.setTimeout(() => guestHonorificInputRef.current?.focus(), 0);
   };
 
   const handleEditGuest = (guest: GuestRecord) => {
@@ -106,7 +127,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     setAdminError('');
     setGuestDialogOpen(true);
     setActiveTab('guests');
-    window.setTimeout(() => guestNameInputRef.current?.focus(), 0);
+    window.setTimeout(() => guestHonorificInputRef.current?.focus(), 0);
   };
 
   const handleCancelGuestEdit = () => {
@@ -131,12 +152,18 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!pinInput.trim() || unlocking) return;
+    setUnlocking(true);
+    setPinError('');
     try {
       await loginAdmin(pinInput);
       setIsAuthenticated(true);
       setPinError('');
+      setShowPin(false);
     } catch (err) {
       setPinError(err instanceof Error ? err.message : 'មិនអាចចូល Admin បានទេ។ សូមព្យាយាមម្ដងទៀត។');
+    } finally {
+      setUnlocking(false);
     }
   };
 
@@ -245,13 +272,14 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
       setGuestForm({ name: '', honorific: '', phone: '', party_size: 1, notes: '' });
       setEditingGuestId(null);
       setGuestDialogOpen(false);
-      setAdminNotice(wasEditing
-        ? `បានកែប្រែកំណត់ត្រាភ្ញៀវ ${savedGuestName} រួចរាល់។`
-        : `បានរក្សាទុកកំណត់ត្រាភ្ញៀវ ${savedGuestName} រួចរាល់។`);
       await loadData();
-      if (!wasEditing && guestId !== null) {
-        handleOpenInviteGenerator(savedGuestName, guestId);
-      }
+      setGuestSuccess({
+        message: wasEditing
+          ? `បានកែប្រែកំណត់ត្រាភ្ញៀវ ${savedGuestName} រួចរាល់។`
+          : `បានរក្សាទុកកំណត់ត្រាភ្ញៀវ ${savedGuestName} រួចរាល់។`,
+        guestName: savedGuestName,
+        inviteGuestId: !wasEditing && guestId !== null ? guestId : undefined,
+      });
     } catch (err) {
       console.error('Failed to add guest record:', err);
       setAdminError('មិនអាចរក្សាទុកកំណត់ត្រាភ្ញៀវបានទេ។ សូមព្យាយាមម្ដងទៀត។');
@@ -341,9 +369,9 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     } else {
-      const header = 'ID,ឈ្មោះភ្ញៀវ,គោរមងារ,ទូរស័ព្ទ,ចំនួនភ្ញៀវ,កំណត់ចំណាំ,កាលបរិច្ឆេទ\n';
+      const header = 'ID,គោរមងារ,ឈ្មោះភ្ញៀវ,ទូរស័ព្ទ,ចំនួនភ្ញៀវ,កំណត់ចំណាំ,កាលបរិច្ឆេទ\n';
       const rows = guests.map(guest =>
-        [guest.id, guest.name, guest.honorific, guest.phone, guest.party_size, guest.notes, guest.created_at].map(csvCell).join(',')
+        [guest.id, guest.honorific, guest.name, guest.phone, guest.party_size, guest.notes, guest.created_at].map(csvCell).join(',')
       ).join('\n');
       const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -362,67 +390,163 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
   if (!isAuthenticated) {
     return (
       <div className={pageMode
-        ? 'min-h-screen bg-[#f7f5ef] flex items-center justify-center p-4'
-        : 'fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4'}>
-        <div className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-8 shadow-2xl border border-stone-200 text-center relative">
+        ? 'relative min-h-screen overflow-hidden bg-[#17291f] flex items-center justify-center p-4 sm:p-6'
+        : 'fixed inset-0 z-50 overflow-hidden bg-[#17291f]/90 backdrop-blur-md flex items-center justify-center p-4'}>
+        <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
+          <div className="absolute -left-32 -top-32 h-80 w-80 rounded-full bg-amber-300/10 blur-3xl" />
+          <div className="absolute -bottom-40 -right-32 h-96 w-96 rounded-full bg-[#7d9d70]/15 blur-3xl" />
+          <div className="absolute inset-0 opacity-[0.08]" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, #fff 1px, transparent 0)', backgroundSize: '28px 28px' }} />
+        </div>
+
+        <div className="relative w-full max-w-[880px] overflow-hidden rounded-[2rem] border border-white/20 bg-[#f9f7f1] shadow-[0_30px_100px_rgba(0,0,0,0.38),0_0_0_1px_rgba(201,150,53,0.08)]">
           <button
             onClick={handleClose}
             type="button"
-            className="absolute top-4 right-4 p-1.5 rounded-full hover:bg-stone-100 text-stone-500"
+            aria-label="Close admin login"
+            className="absolute right-4 top-4 z-20 rounded-full border border-stone-200/80 bg-white/90 p-2 text-stone-500 shadow-sm transition-all hover:-rotate-90 hover:bg-white hover:text-stone-800"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
 
-          <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-800 mx-auto flex items-center justify-center mb-3 border border-amber-300">
-            <Lock className="w-6 h-6 text-amber-700" />
+          <div className="grid min-h-[520px] md:grid-cols-[0.92fr_1.08fr]">
+            <aside className="relative hidden overflow-hidden bg-[#21372a] p-10 text-white md:flex md:flex-col md:justify-between">
+              <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(223,183,108,0.28),transparent_26%),radial-gradient(circle_at_100%_90%,rgba(125,157,112,0.2),transparent_35%),linear-gradient(145deg,transparent,rgba(0,0,0,0.28))]" />
+              <div aria-hidden="true" className="absolute -bottom-24 -left-20 h-64 w-64 rounded-full border-[34px] border-white/[0.035]" />
+              <div aria-hidden="true" className="absolute right-[-70px] top-[34%] h-44 w-44 rotate-45 rounded-[3rem] border border-amber-200/[0.08]" />
+              <div aria-hidden="true" className="absolute right-5 top-5 h-16 w-16 rounded-full border border-amber-200/10" />
+              <div aria-hidden="true" className="absolute bottom-28 left-10 h-px w-20 bg-gradient-to-r from-amber-200/60 to-transparent" />
+              <div className="relative flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-200/30 bg-amber-200/10">
+                  <ShieldCheck className="h-5 w-5 text-amber-200" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.22em] text-amber-200">WEDDING</p>
+                  <p className="text-sm font-semibold text-white">ADMIN SUITE</p>
+                </div>
+              </div>
+              <div className="relative py-12">
+                <div className="mb-6 flex items-center gap-3">
+                  <span className="h-px w-9 bg-gradient-to-r from-transparent to-amber-200/70" />
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-200/30 bg-amber-200/10">
+                    <Sparkles className="h-5 w-5 text-amber-200" />
+                  </span>
+                  <span className="h-px w-9 bg-gradient-to-l from-transparent to-amber-200/70" />
+                </div>
+                <h2 className="font-khmer-title text-3xl leading-[1.45] text-white drop-shadow-sm">
+                  ទម្រង់គ្រប់គ្រង
+                </h2>
+                <p className="mt-5 max-w-xs text-sm leading-7 text-white/65">
+                  គ្រប់គ្រងបញ្ជីភ្ញៀវ សារជូនពរ និងតំណអញ្ជើញរបស់ពិធី។
+                </p>
+              </div>
+              <div className="relative flex items-center gap-2 text-[11px] text-white/45">
+                <Lock className="h-3.5 w-3.5" />
+                Protected admin session
+              </div>
+            </aside>
+
+            <main className="flex min-h-[520px] flex-col justify-center px-6 py-12 sm:px-10 md:px-12">
+              <div className="mx-auto w-full max-w-sm">
+                <div className="mb-8 flex items-center justify-center gap-3 md:hidden">
+                  <span className="h-px w-12 bg-gradient-to-r from-transparent to-amber-400" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-300/70 bg-amber-50 text-amber-700 shadow-sm">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <span className="h-px w-12 bg-gradient-to-l from-transparent to-amber-400" />
+                </div>
+                <div className="mb-8 text-center md:text-left">
+                  <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-[1.1rem] border border-amber-300/70 bg-gradient-to-br from-amber-100 via-white to-amber-50 text-amber-800 shadow-[0_12px_30px_rgba(201,150,53,0.18),inset_0_0_0_4px_rgba(255,255,255,0.7)] md:mx-0">
+                    <Lock className="h-6 w-6 drop-shadow-sm" />
+                  </div>
+                  <div className="mb-2 flex items-center justify-center gap-2 md:justify-start">
+                    <span className="h-px w-5 bg-amber-400" />
+                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">Private access</p>
+                    <span className="h-px w-5 bg-amber-400 md:hidden" />
+                  </div>
+                  <h1 className="font-khmer-title text-2xl font-bold text-[#21372a] sm:text-3xl">
+                    ផ្ទាំងគ្រប់គ្រង
+                  </h1>
+                  <p className="mt-3 text-sm leading-6 text-stone-500">
+                    {checkingSession
+                      ? 'កំពុងផ្ទៀងផ្ទាត់សម័យ...'
+                      : 'បញ្ចូល PIN ដើម្បីបន្តចូលប្រើប្រាស់គ្រប់គ្រង។'}
+                  </p>
+                </div>
+
+                {adminError && (
+                  <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-5 text-rose-700">
+                    {adminError}
+                  </p>
+                )}
+
+                {checkingSession ? (
+                  <div className="space-y-3" aria-label="Checking admin session">
+                    <div className="h-14 animate-pulse rounded-xl bg-stone-200/70" />
+                    <div className="h-12 animate-pulse rounded-xl bg-amber-100/70" />
+                  </div>
+                ) : (
+                  <form onSubmit={handleUnlock} className="space-y-4">
+                    <label className="block">
+                      <span className="mb-2 block text-xs font-bold text-stone-600">លេខកូដសម្ងាត់</span>
+                      <div className="relative">
+                        <KeyRound className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-700" />
+                        <input
+                          type={showPin ? 'text' : 'password'}
+                          autoFocus
+                          autoComplete="current-password"
+                          value={pinInput}
+                          onChange={e => {
+                            setPinInput(e.target.value);
+                            setPinError('');
+                          }}
+                          placeholder="••••••••"
+                          className="h-14 w-full rounded-xl border border-stone-200 bg-white pl-11 pr-12 text-center text-base font-cinzel font-bold tracking-[0.35em] text-[#21372a] shadow-[0_8px_24px_rgba(65,57,43,0.06)] outline-none transition-all placeholder:text-stone-300 focus:border-amber-500 focus:ring-4 focus:ring-amber-100/80 focus:shadow-[0_10px_28px_rgba(201,150,53,0.10)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPin(prev => !prev)}
+                          aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+                          className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700"
+                        >
+                          {showPin ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </label>
+
+                    {pinError && (
+                      <p role="alert" className="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                        {pinError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={unlocking || !pinInput.trim()}
+                      className="group flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#2d4937] bg-gradient-to-r from-[#1e3225] via-[#294636] to-[#21372a] text-sm font-semibold text-white shadow-[0_12px_28px_rgba(33,55,42,0.22),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all hover:-translate-y-0.5 hover:shadow-[0_16px_32px_rgba(33,55,42,0.28),inset_0_1px_0_rgba(255,255,255,0.12)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+                    >
+                      {unlocking ? (
+                        <>
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                          កំពុងផ្ទៀងផ្ទាត់...
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="h-4 w-4" />
+                          ដោះសោចូល Admin
+                        </>
+                      )}
+                    </button>
+                  </form>
+                )}
+
+                <div className="mt-7 flex items-center justify-center gap-2 text-[11px] text-stone-400">
+                  <span className="h-px w-8 bg-stone-200" />
+                  អ្នកគ្រប់គ្រងតែប៉ុណ្ណោះ
+                  <span className="h-px w-8 bg-stone-200" />
+                </div>
+              </div>
+            </main>
           </div>
-
-          <h3 className="text-lg font-bold text-amber-950 font-khmer-title">
-            ផ្ទាំងគ្រប់គ្រងម្ចាស់ដើមការ
-          </h3>
-          <p className="text-xs text-stone-500 mt-1 mb-5">
-            {checkingSession
-              ? 'កំពុងផ្ទៀងផ្ទាត់សម័យ Admin...'
-                : 'សូមបញ្ចូល PIN ដើម្បីគ្រប់គ្រងបញ្ជីភ្ញៀវ និងសារជូនពរ។ ការចូលនឹងត្រូវចងចាំក្នុង browser នេះ រហូតដល់ចេញពី Admin។'}
-          </p>
-
-          {adminError && (
-            <p role="alert" className="text-xs text-rose-600 mb-3">{adminError}</p>
-          )}
-
-          {!checkingSession && <form onSubmit={handleUnlock} className="space-y-3">
-            <div className="relative">
-              <input
-                type="password"
-                autoFocus
-                value={pinInput}
-                onChange={e => {
-                  setPinInput(e.target.value);
-                  setPinError('');
-                }}
-                placeholder="លេខកូដសម្ងាត់"
-                className="w-full pl-10 pr-4 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-center text-sm font-cinzel font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-500"
-              />
-              <KeyRound className="w-4 h-4 text-stone-400 absolute left-3 top-3 pointer-events-none" />
-            </div>
-
-            {pinError && (
-              <p className="text-xs text-rose-600 font-medium">
-                {pinError}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="w-full py-2.5 bg-amber-700 hover:bg-amber-800 text-white rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-            >
-              ដោះសោចូលមើល (Unlock)
-            </button>
-          </form>}
-
-          <p className="text-[11px] text-stone-400 mt-4">
-            សម្រាប់កូនកំលោះ ហេង គីមហ៊ & កូនក្រមុំសន ធារ៉ា
-          </p>
         </div>
       </div>
     );
@@ -807,8 +931,8 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                     <thead>
                       <tr className="border-b border-stone-200 bg-stone-50/80 font-semibold text-stone-500">
                         <th className="whitespace-nowrap px-4 py-3">#</th>
-                        <th className="whitespace-nowrap px-4 py-3">ឈ្មោះភ្ញៀវ</th>
                         <th className="whitespace-nowrap px-4 py-3">គោរមងារ</th>
+                        <th className="whitespace-nowrap px-4 py-3">ឈ្មោះភ្ញៀវ</th>
                         <th className="whitespace-nowrap px-4 py-3">ទូរស័ព្ទ</th>
                         <th className="whitespace-nowrap px-4 py-3">ចំនួនភ្ញៀវ</th>
                         <th className="whitespace-nowrap px-4 py-3">កំណត់ចំណាំ</th>
@@ -820,8 +944,8 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                       {filteredGuests.map(guest => (
                         <tr key={guest.id} className="transition-colors hover:bg-emerald-50/40">
                           <td className="px-4 py-3 font-cinzel text-stone-400">{guest.id}</td>
-                          <td className="px-4 py-3 font-semibold text-stone-900">{guest.name}</td>
                           <td className="px-4 py-3 text-stone-600">{guest.honorific || '-'}</td>
+                          <td className="px-4 py-3 font-semibold text-stone-900">{guest.name}</td>
                           <td className="px-4 py-3 text-stone-600">{guest.phone || '-'}</td>
                           <td className="px-4 py-3 text-stone-600">{guest.party_size}</td>
                           <td className="max-w-xs truncate px-4 py-3 text-stone-600" title={guest.notes}>{guest.notes || '-'}</td>
@@ -871,59 +995,62 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
       </div>
       {guestDialogOpen && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-[#07120b]/80 p-4 backdrop-blur-md"
           onClick={handleCancelGuestEdit}
           onKeyDown={event => {
             if (event.key === 'Escape') handleCancelGuestEdit();
           }}
         >
+          <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+            <div className="absolute -left-24 top-1/4 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+            <div className="absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-amber-300/10 blur-3xl" />
+          </div>
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="guest-dialog-title"
-            className="w-full max-w-xl overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl"
+            className="relative my-auto max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-[#b89a5d]/80 bg-[#20352a] text-[#f8f1df] shadow-[0_24px_80px_rgba(0,0,0,0.55),0_0_0_4px_rgba(208,173,90,0.08)]"
             onClick={event => event.stopPropagation()}
           >
-            <div className="flex items-start justify-between border-b border-stone-100 px-5 py-4 sm:px-6">
-              <div>
-                <h2 id="guest-dialog-title" className="text-lg font-bold text-stone-900">
-                  {editingGuestId === null ? 'បន្ថែមភ្ញៀវថ្មី' : 'កែប្រែព័ត៌មានភ្ញៀវ'}
-                </h2>
-                <p className="mt-1 text-xs text-stone-500">
-                  {editingGuestId === null
-                    ? 'បញ្ចូលព័ត៌មានភ្ញៀវ រួចរក្សាទុកដើម្បីបង្កើតតំណអញ្ជើញ។'
-                    : 'កែប្រែព័ត៌មានភ្ញៀវ ហើយរក្សាទុកការផ្លាស់ប្តូរ។'}
-                </p>
+            <div className="relative overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_100%_0%,rgba(208,173,90,0.16),transparent_38%),linear-gradient(135deg,#263d30,#1b2e23)] px-5 py-5 sm:px-7">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-5 -top-12 h-36 w-36 rounded-full border border-amber-100/10" />
+              <div aria-hidden="true" className="pointer-events-none absolute -right-1 -top-6 h-24 w-24 rounded-full border border-amber-100/[0.07]" />
+              <div className="relative flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-200/25 bg-amber-200/10 text-[#e7cd89] shadow-inner">
+                    <UsersRound className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.22em] text-amber-200/75">Guest management</p>
+                    <h2 id="guest-dialog-title" className="font-khmer-title text-lg font-bold text-[#f5dfa4]">
+                      {editingGuestId === null ? 'បន្ថែមភ្ញៀវថ្មី' : 'កែប្រែព័ត៌មានភ្ញៀវ'}
+                    </h2>
+                    <p className="mt-1 text-xs leading-5 text-white/55">
+                      {editingGuestId === null
+                        ? 'បញ្ចូលព័ត៌មានភ្ញៀវ រួចរក្សាទុកដើម្បីបង្កើតតំណអញ្ជើញ។'
+                        : 'កែប្រែព័ត៌មានភ្ញៀវ ហើយរក្សាទុកការផ្លាស់ប្តូរ។'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCancelGuestEdit}
+                  aria-label="បិទប្រអប់"
+                  className="shrink-0 rounded-xl border border-white/10 bg-white/5 p-2 text-white/60 transition hover:rotate-90 hover:border-amber-200/30 hover:bg-amber-200/10 hover:text-amber-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleCancelGuestEdit}
-                aria-label="បិទប្រអប់"
-                className="rounded-lg p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
             </div>
-            <form onSubmit={handleAddGuest} className="space-y-4 p-5 sm:p-6">
+            <form onSubmit={handleAddGuest} className="space-y-5 p-5 sm:p-7">
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="space-y-1.5 text-xs font-medium text-stone-700">
-                  <span>ឈ្មោះភ្ញៀវ *</span>
-                  <input
-                    ref={guestNameInputRef}
-                    required
-                    maxLength={120}
-                    autoComplete="name"
-                    value={guestForm.name}
-                    onChange={event => setGuestForm(current => ({ ...current, name: event.target.value }))}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                  />
-                </label>
-                <label className="space-y-1.5 text-xs font-medium text-stone-700">
+                <label className="space-y-1.5 text-xs font-semibold text-amber-100/80">
                   <span>គោរមងារ</span>
                   <select
+                    ref={guestHonorificInputRef}
                     value={guestForm.honorific}
                     onChange={event => setGuestForm(current => ({ ...current, honorific: event.target.value }))}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    className="w-full rounded-xl border border-[#506552] bg-[#172a20] px-3 py-2.5 text-sm text-[#f8f1df] shadow-inner outline-none transition focus:border-[#d1b56b] focus:ring-2 focus:ring-[#d1b56b]/25"
                   >
                     {GUEST_HONORIFICS.map(honorific => (
                       <option key={honorific.value || 'none'} value={honorific.value}>
@@ -932,7 +1059,18 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                     ))}
                   </select>
                 </label>
-                <label className="space-y-1.5 text-xs font-medium text-stone-700">
+                <label className="space-y-1.5 text-xs font-semibold text-amber-100/80">
+                  <span>ឈ្មោះភ្ញៀវ *</span>
+                  <input
+                    required
+                    maxLength={120}
+                    autoComplete="name"
+                    value={guestForm.name}
+                    onChange={event => setGuestForm(current => ({ ...current, name: event.target.value }))}
+                    className="w-full rounded-xl border border-[#506552] bg-[#172a20] px-3 py-2.5 text-sm text-[#f8f1df] shadow-inner outline-none transition placeholder:text-white/30 focus:border-[#d1b56b] focus:ring-2 focus:ring-[#d1b56b]/25"
+                  />
+                </label>
+                <label className="space-y-1.5 text-xs font-semibold text-amber-100/80">
                   <span>លេខទូរស័ព្ទ</span>
                   <input
                     type="tel"
@@ -940,10 +1078,10 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                     autoComplete="tel"
                     value={guestForm.phone}
                     onChange={event => setGuestForm(current => ({ ...current, phone: event.target.value }))}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    className="w-full rounded-xl border border-[#506552] bg-[#172a20] px-3 py-2.5 text-sm text-[#f8f1df] shadow-inner outline-none transition placeholder:text-white/30 focus:border-[#d1b56b] focus:ring-2 focus:ring-[#d1b56b]/25"
                   />
                 </label>
-                <label className="space-y-1.5 text-xs font-medium text-stone-700">
+                <label className="space-y-1.5 text-xs font-semibold text-amber-100/80">
                   <span>ចំនួនភ្ញៀវ *</span>
                   <input
                     type="number"
@@ -952,38 +1090,38 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                     required
                     value={guestForm.party_size}
                     onChange={event => setGuestForm(current => ({ ...current, party_size: Number(event.target.value) }))}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    className="w-full rounded-xl border border-[#506552] bg-[#172a20] px-3 py-2.5 text-sm text-[#f8f1df] shadow-inner outline-none transition focus:border-[#d1b56b] focus:ring-2 focus:ring-[#d1b56b]/25"
                   />
                 </label>
-                <label className="space-y-1.5 text-xs font-medium text-stone-700 sm:col-span-2">
+                <label className="space-y-1.5 text-xs font-semibold text-amber-100/80 sm:col-span-2">
                   <span>កំណត់ចំណាំ</span>
                   <textarea
                     maxLength={1000}
                     rows={3}
                     value={guestForm.notes}
                     onChange={event => setGuestForm(current => ({ ...current, notes: event.target.value }))}
-                    className="w-full resize-y rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                    className="w-full resize-y rounded-xl border border-[#506552] bg-[#172a20] px-3 py-2.5 text-sm text-[#f8f1df] shadow-inner outline-none transition focus:border-[#d1b56b] focus:ring-2 focus:ring-[#d1b56b]/25"
                   />
                 </label>
               </div>
               {adminError && (
-                <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-950/40 px-4 py-3 text-xs text-rose-200">
                   {adminError}
                 </p>
               )}
-              <div className="flex justify-end gap-2 border-t border-stone-100 pt-4">
+              <div className="flex flex-col-reverse justify-end gap-2 border-t border-white/10 pt-5 sm:flex-row">
                 <button
                   type="button"
                   onClick={handleCancelGuestEdit}
                   disabled={deleting}
-                  className="rounded-lg border border-stone-300 px-4 py-2.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
+                  className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white/75 transition hover:border-white/25 hover:bg-white/10 hover:text-white disabled:opacity-50"
                 >
                   បោះបង់
                 </button>
                 <button
                   type="submit"
                   disabled={deleting || !guestForm.name.trim() || guestForm.party_size < 1 || guestForm.party_size > 100}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#1f3528] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#294634] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#d1b56b] bg-gradient-to-r from-[#a17c35] to-[#d1b56b] px-4 py-2.5 text-xs font-bold text-[#1e2b21] shadow-[0_8px_24px_rgba(209,181,107,0.18)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(209,181,107,0.25)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                 >
                   {editingGuestId === null
                     ? <Plus className="h-4 w-4" />
@@ -992,6 +1130,55 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                 </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {guestSuccess && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#07120b]/80 p-4 backdrop-blur-md"
+          onClick={() => handleDismissGuestSuccess()}
+          onKeyDown={event => {
+            if (event.key === 'Escape') handleDismissGuestSuccess();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guest-success-title"
+            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-[#b89a5d]/80 bg-[#20352a] p-6 text-center text-[#f8f1df] shadow-[0_24px_80px_rgba(0,0,0,0.55),0_0_0_4px_rgba(208,173,90,0.08)] sm:p-8"
+            onClick={event => event.stopPropagation()}
+          >
+            <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-14 h-40 w-40 rounded-full border border-amber-100/10" />
+            <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -left-12 h-40 w-40 rounded-full border border-amber-100/[0.07]" />
+            <div className="relative">
+              <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-200/30 bg-amber-200/10 text-[#e7cd89] shadow-[0_0_30px_rgba(209,181,107,0.12)]">
+                <CheckCircle2 className="h-8 w-8" />
+              </span>
+              <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.24em] text-amber-200/75">Saved successfully</p>
+              <h2 id="guest-success-title" className="font-khmer-title text-xl font-bold text-[#f5dfa4]">
+                រក្សាទុកជោគជ័យ
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-white/70">{guestSuccess.message}</p>
+              <div className="mt-7 flex flex-col-reverse justify-center gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => handleDismissGuestSuccess()}
+                  className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white/75 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                >
+                  បិទ
+                </button>
+                {guestSuccess.inviteGuestId !== undefined && onOpenInviteGenerator && (
+                  <button
+                    type="button"
+                    onClick={() => handleDismissGuestSuccess(true)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#d1b56b] bg-gradient-to-r from-[#a17c35] to-[#d1b56b] px-4 py-2.5 text-xs font-bold text-[#1e2b21] shadow-[0_8px_24px_rgba(209,181,107,0.18)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(209,181,107,0.25)]"
+                  >
+                    <Link2 className="h-4 w-4" />
+                    បង្កើតតំណអញ្ជើញ
+                  </button>
+                )}
+              </div>
+            </div>
           </section>
         </div>
       )}
