@@ -1,0 +1,6 @@
+{
+  "name": "សិរីមង្គលអាពាហ៍ពិពាហ៍ | ហេង គីមហ៊ &​ សន ធារ៉ា",
+  "description": "គេហទំព័រលិខិតអញ្ជើញអាពាហ៍ពិពាហ៍ផ្លូវការ កូនកំលោះ ហេង គីមហ៊ & កូនក្រមុំសន ធារ៉ា - ទីតាំងកម្មវិធី, បាញ់លុយចំណងដៃ KHQR និងសារជូនពរ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
