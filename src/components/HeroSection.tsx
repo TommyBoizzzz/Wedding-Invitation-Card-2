@@ -25,7 +25,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ guestName = '' }) => {
     transition: {
       duration: shouldReduceMotion ? 0 : 0.8,
       delay: shouldReduceMotion ? 0 : delay,
-      ease: 'easeOut',
+      ease: 'easeOut' as const,
     },
   });
 
@@ -108,11 +108,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ guestName = '' }) => {
               អ្នកនាងកញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស
               ក្នុងពិធីមង្គលការរបស់យើងខ្ញុំ។
             </p>
-            {guestName.trim() ? (
-              <p className="mt-4 text-center font-khmer-title text-lg font-bold text-amber-100 sm:text-xl lg:text-left">
-                លិខិតអញ្ជើញជូនចំពោះ៖ {guestName.trim()}
-              </p>
-            ) : null}
           </motion.div>
 
           {/* Wedding Information */}

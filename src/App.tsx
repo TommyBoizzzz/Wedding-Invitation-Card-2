@@ -15,14 +15,22 @@ import { AdminPage } from './components/AdminPage';
 import { Heart } from 'lucide-react';
 import { formatGuestName, getGuestById } from './lib/sqlite';
 
+const INVITATION_OPENED_SESSION_KEY = 'wedding-invitation-opened';
+
+function hasOpenedInvitationThisSession(): boolean {
+  return typeof window !== 'undefined' &&
+    window.sessionStorage.getItem(INVITATION_OPENED_SESSION_KEY) === 'true';
+}
+
 function WeddingInvitationApp() {
   const [guestName, setGuestName] = useState<string>('');
   const [guestLookupError, setGuestLookupError] = useState<string>('');
   const [isPreWeddingVisible, setIsPreWeddingVisible] = useState<boolean>(false);
-  const [isSplashVisible, setIsSplashVisible] = useState<boolean>(true);
+  const [isSplashVisible, setIsSplashVisible] = useState<boolean>(() => !hasOpenedInvitationThisSession());
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
 
   const handlePreWeddingComplete = () => {
+    window.sessionStorage.setItem(INVITATION_OPENED_SESSION_KEY, 'true');
     setIsPreWeddingVisible(false);
     setIsSplashVisible(false);
   };
@@ -71,6 +79,47 @@ function WeddingInvitationApp() {
     }
   }, [isMusicPlaying]);
 
+  useEffect(() => {
+    if (isSplashVisible || isPreWeddingVisible || typeof window === 'undefined') return;
+
+    const scrollKey = `wedding-scroll-position:${window.location.pathname}${window.location.search}`;
+    const savedScrollPosition = Number(window.sessionStorage.getItem(scrollKey) || 0);
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+
+    let saveFrame = 0;
+    let restoreFrame = 0;
+    const saveScrollPosition = () => {
+      if (saveFrame) return;
+      saveFrame = window.requestAnimationFrame(() => {
+        window.sessionStorage.setItem(scrollKey, String(window.scrollY));
+        saveFrame = 0;
+      });
+    };
+    const persistScrollPosition = () => {
+      window.sessionStorage.setItem(scrollKey, String(window.scrollY));
+    };
+    const restoreScrollPosition = () => {
+      if (Number.isFinite(savedScrollPosition) && savedScrollPosition > 0) {
+        window.scrollTo(0, savedScrollPosition);
+      }
+    };
+    restoreFrame = window.requestAnimationFrame(() => {
+      restoreFrame = window.requestAnimationFrame(restoreScrollPosition);
+    });
+
+    window.addEventListener('scroll', saveScrollPosition, { passive: true });
+    window.addEventListener('beforeunload', persistScrollPosition);
+
+    return () => {
+      window.removeEventListener('scroll', saveScrollPosition);
+      window.removeEventListener('beforeunload', persistScrollPosition);
+      if (saveFrame) window.cancelAnimationFrame(saveFrame);
+      if (restoreFrame) window.cancelAnimationFrame(restoreFrame);
+      window.history.scrollRestoration = previousScrollRestoration;
+    };
+  }, [isSplashVisible, isPreWeddingVisible]);
+
   return (
     <div className="theme-olive relative min-h-screen overflow-x-hidden text-stone-100 font-khmer-body flex flex-col selection:bg-amber-200 selection:text-amber-900">
       <AudioPlayer isPlaying={isMusicPlaying} onPlayingChange={setIsMusicPlaying} />
@@ -83,6 +132,7 @@ function WeddingInvitationApp() {
           initialGuestName={guestName}
           onMusicToggle={() => setIsMusicPlaying((prev) => !prev)}
           onOpenInvitation={() => {
+            window.sessionStorage.setItem(INVITATION_OPENED_SESSION_KEY, 'true');
             setIsSplashVisible(false);
             setIsPreWeddingVisible(true);
           }}
