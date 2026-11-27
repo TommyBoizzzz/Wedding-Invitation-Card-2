@@ -5,7 +5,6 @@ import {
   Volume2,
   VolumeX,
   Heart,
-  Check,
   Sparkles,
 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
@@ -34,7 +33,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   const shouldReduceMotion = useReducedMotion();
 
   const [guestName, setGuestName] = useState<string>(initialGuestName || getGuestNameFromUrl);
-  const [isEditingGuest, setIsEditingGuest] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
 
   useEffect(() => {
@@ -52,8 +50,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     subtitle: 'សូមគោរពអញ្ជើញ',
     weddingSubtitle: 'សិរីមង្គលអាពាហ៍ពិពាហ៍',
     invitationFor: 'លិខិតអញ្ជើញជូនចំពោះ',
-    guestPlaceholder: 'សូមបញ្ចូលឈ្មោះ',
-    saveName: 'រក្សាទុក',
     musicOn: 'បើកតន្ត្រី',
     musicOff: 'បិទតន្ត្រី',
     openBtn: 'បើកលិខិតអញ្ជើញ',
@@ -82,26 +78,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       ease: [0.22, 1, 0.36, 1] as const,
     },
   });
-
-  const handleSaveGuest = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const name = guestName.trim();
-
-    setGuestName(name);
-    setIsEditingGuest(false);
-
-    const url = new URL(window.location.href);
-
-    if (name) {
-      url.searchParams.set('to', name);
-    } else {
-      url.searchParams.delete('to');
-    }
-
-    url.searchParams.delete('name');
-    window.history.replaceState({}, '', url.toString());
-  };
 
   const handleOpenInvitation = () => {
     if (isOpening) return;
@@ -486,7 +462,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
         {/* Guest name card */}
         <AnimatePresence mode="wait">
-          {true && (
+          {guestName.trim() && (
             <motion.section
               key="guest-card"
               initial={
@@ -515,20 +491,49 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
               </div>
 
               <motion.div
-                className="splash-guest-card relative rounded-2xl border p-5 sm:p-7 md:p-8"
+                className="splash-guest-card relative rounded-[1.75rem] border p-5 sm:p-7 md:p-8"
+                animate={
+                  shouldReduceMotion
+                    ? {}
+                    : {
+                        y: [0, -2, 0],
+                        boxShadow: [
+                          '0 18px 55px rgba(0,0,0,0.2), 0 0 0 4px rgba(201,150,53,0.05)',
+                          '0 22px 58px rgba(0,0,0,0.23), 0 0 28px rgba(201,150,53,0.2)',
+                          '0 18px 55px rgba(0,0,0,0.2), 0 0 0 4px rgba(201,150,53,0.05)',
+                        ],
+                      }
+                }
+                transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
                 whileHover={
                   shouldReduceMotion
                     ? {}
                     : {
-                        y: -3,
-                        boxShadow: '0 12px 40px rgba(201,150,53,0.17)',
+                        y: -4,
+                        scale: 1.015,
+                        boxShadow: '0 24px 64px rgba(0,0,0,0.26), 0 0 34px rgba(201,150,53,0.25)',
+                        transition: { duration: 0.25 },
                       }
                 }
-                transition={{ duration: 0.3 }}
               >
-                <div
+                {!shouldReduceMotion && (
+                  <motion.span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 -left-1/2 z-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/55 to-transparent"
+                    animate={{ left: ['-35%', '135%'] }}
+                    transition={{
+                      duration: 5,
+                      repeat: Infinity,
+                      repeatDelay: 1.8,
+                      ease: 'easeInOut',
+                    }}
+                  />
+                )}
+                <motion.div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-2 rounded-xl border border-[#c99635]/25"
+                  animate={shouldReduceMotion ? {} : { opacity: [0.45, 0.85, 0.45] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
                 />
 
                 {!shouldReduceMotion && (
@@ -546,56 +551,35 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                 )}
 
                 <div className="relative z-10 space-y-4 sm:space-y-5">
-                  <p className="font-khmer-body text-base leading-relaxed tracking-[0.06em] text-[#68725a] sm:text-lg sm:tracking-[0.1em] md:text-xl">
+                  <motion.p
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.65, delay: shouldReduceMotion ? 0 : 0.2 }}
+                    className="font-khmer-body text-base leading-relaxed tracking-[0.06em] text-[#68725a] sm:text-lg sm:tracking-[0.1em] md:text-xl"
+                  >
                     {t.invitationFor}
-                  </p>
+                  </motion.p>
 
-                  <div className="mx-auto h-0.5 w-16 bg-[#c99635] sm:w-24" />
+                  <motion.div
+                    aria-hidden="true"
+                    initial={shouldReduceMotion ? false : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.7, delay: shouldReduceMotion ? 0 : 0.35 }}
+                    className="mx-auto h-0.5 w-16 origin-center bg-gradient-to-r from-[#c99635]/40 via-[#c99635] to-[#c99635]/40 sm:w-24"
+                  />
 
-                  {isEditingGuest ? (
-                    <form onSubmit={handleSaveGuest} className="space-y-3">
-                      <input
-                        type="text"
-                        value={guestName}
-                        onChange={(e) => setGuestName(e.target.value)}
-                        placeholder={t.guestPlaceholder}
-                        aria-label={t.guestPlaceholder}
-                        autoFocus
-                        className="splash-guest-input font-khmer-body"
-                      />
-
-                      <motion.button
-                        type="submit"
-                        whileHover={shouldReduceMotion ? {} : { scale: 1.03 }}
-                        whileTap={shouldReduceMotion ? {} : { scale: 0.96 }}
-                        className="splash-save-button font-khmer-body"
-                      >
-                        <Check size={16} />
-                        {t.saveName}
-                      </motion.button>
-                    </form>
-                  ) : (
-                    <motion.button
-                      type="button"
-                      onClick={() => setIsEditingGuest(true)}
-                      disabled={isOpening}
-                      title=""
-                      whileHover={
-                        shouldReduceMotion ? {} : { scale: 1.025 }
-                      }
-                      whileTap={
-                        shouldReduceMotion ? {} : { scale: 0.985 }
-                      }
-                      className="group w-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c99635]"
-                    >
-                      <span className="block break-words [overflow-wrap:anywhere] font-khmer-body text-2xl font-bold leading-snug text-[#243629] transition-colors group-hover:text-[#9b7429] sm:text-3xl md:text-4xl">
-                        {guestName.trim()}
-                      </span>
-
-                      <span className="mt-2 block text-sm leading-relaxed font-khmer-body text-[#7a806c] sm:mt-3 sm:text-base md:text-lg">
-                      </span>
-                    </motion.button>
-                  )}
+                  <motion.p
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 14, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{
+                      duration: 0.75,
+                      delay: shouldReduceMotion ? 0 : 0.4,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    className="break-words [overflow-wrap:anywhere] font-khmer-body text-2xl font-bold leading-snug text-[#243629] [text-shadow:0_1px_0_rgba(255,255,255,0.8)] sm:text-3xl md:text-4xl"
+                  >
+                    {guestName.trim()}
+                  </motion.p>
                 </div>
               </motion.div>
 
