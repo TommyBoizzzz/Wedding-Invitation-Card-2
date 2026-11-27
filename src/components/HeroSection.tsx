@@ -11,7 +11,11 @@ import {
 import { motion, useReducedMotion } from 'framer-motion';
 import image01 from '../assets/images/wedding-hero.jpg';
 
-export const HeroSection: React.FC = () => {
+interface HeroSectionProps {
+  guestName?: string;
+}
+
+export const HeroSection: React.FC<HeroSectionProps> = ({ guestName = '' }) => {
   const shouldReduceMotion = useReducedMotion();
 
   const fadeUp = (delay = 0) => ({
@@ -104,6 +108,11 @@ export const HeroSection: React.FC = () => {
               អ្នកនាងកញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស
               ក្នុងពិធីមង្គលការរបស់យើងខ្ញុំ។
             </p>
+            {guestName.trim() ? (
+              <p className="mt-4 text-center font-khmer-title text-lg font-bold text-amber-100 sm:text-xl lg:text-left">
+                លិខិតអញ្ជើញជូនចំពោះ៖ {guestName.trim()}
+              </p>
+            ) : null}
           </motion.div>
 
           {/* Wedding Information */}

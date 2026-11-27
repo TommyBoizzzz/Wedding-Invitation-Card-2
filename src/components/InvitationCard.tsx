@@ -2,7 +2,11 @@ import React from 'react';
 import { Heart, MapPin, Sparkles } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 
-export const InvitationCard: React.FC = () => {
+interface InvitationCardProps {
+  guestName?: string;
+}
+
+export const InvitationCard: React.FC<InvitationCardProps> = ({ guestName = '' }) => {
   const shouldReduceMotion = useReducedMotion();
 
   // Reusable entrance animation for every section.
@@ -365,6 +369,15 @@ export const InvitationCard: React.FC = () => {
             >
               មានកិត្តិយសសូមគោរពអញ្ជើញ
             </motion.p>
+
+            {guestName.trim() && (
+              <motion.p
+                {...fadeUp(0.15)}
+                className="text-center text-lg font-bold text-amber-100 sm:text-xl"
+              >
+                លិខិតអញ្ជើញជូនចំពោះ៖ {guestName.trim()}
+              </motion.p>
+            )}
 
             <motion.p
               {...fadeUp(0.2)}

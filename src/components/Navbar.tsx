@@ -1,11 +1,7 @@
 import React, { useState } from 'react';
-import { Heart, Menu, X, Database } from 'lucide-react';
+import { Heart, Menu, X, UsersRound } from 'lucide-react';
 
-interface NavbarProps {
-  onOpenAdmin: () => void;
-}
-
-export const Navbar: React.FC<NavbarProps> = ({ onOpenAdmin }) => {
+export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   return (
@@ -42,15 +38,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAdmin }) => {
 
         {/* Zone 3: 1 primary action */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <button
-            onClick={onOpenAdmin}
-            type="button"
-            title="ពិនិត្យមើលបញ្ជីភ្ញៀវ & SQLite"
-            className="p-2 rounded-xl text-stone-200 hover:text-white hover:bg-white/10 transition-colors border border-white/15 cursor-pointer"
+          <a
+            href="/admin"
+            title="Open guest administration"
+            aria-label="Open guest administration"
+            className="p-2 rounded-xl text-stone-200 hover:text-white hover:bg-white/10 transition-colors border border-white/15"
           >
-            <Database className="w-4 h-4" />
-          </button>
-
+            <UsersRound className="w-4 h-4" />
+          </a>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             type="button"
@@ -100,17 +95,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAdmin }) => {
             ផ្ញើសារជូនពរ
           </a>
           <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
-            <button
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenAdmin();
-              }}
-              type="button"
+            <a
+              href="/admin"
+              onClick={() => setMobileMenuOpen(false)}
               className="text-xs text-stone-200 flex items-center gap-1.5 py-1"
             >
-              <Database className="w-3.5 h-3.5 text-amber-300" />
-              <span>បញ្ជីភ្ញៀវ (Admin SQLite)</span>
-            </button>
+              <UsersRound className="w-3.5 h-3.5 text-amber-300" />
+              <span>Guest administration</span>
+            </a>
           </div>
         </div>
       )}

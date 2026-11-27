@@ -17,9 +17,38 @@ export interface GiftRecord {
   created_at: string;
 }
 
+export interface GuestRecord {
+  id: number;
+  name: string;
+  honorific: string;
+  phone: string;
+  party_size: number;
+  notes: string;
+  created_at: string;
+}
+
+export const GUEST_HONORIFICS = [
+  { label: 'គ្មាន (None)', value: '' },
+  { label: 'ឯកឧត្តម', value: 'ឯកឧត្តម' },
+  { label: 'លោកជំទាវ', value: 'លោកជំទាវ' },
+  { label: 'លោកឧកញ៉ា', value: 'លោកឧកញ៉ា' },
+  { label: 'លោក', value: 'លោក' },
+  { label: 'លោកស្រី', value: 'លោកស្រី' },
+  { label: 'កញ្ញា', value: 'កញ្ញា' },
+  { label: 'បង', value: 'បង' },
+  { label: 'ប្អូន', value: 'ប្អូន' },
+  { label: 'សម្លាញ់', value: 'សម្លាញ់' },
+  { label: 'មិត្ត', value: 'មិត្ត' },
+] as const;
+
+export function formatGuestName(guest: Pick<GuestRecord, 'name' | 'honorific'>): string {
+  return [guest.honorific.trim(), guest.name.trim()].filter(Boolean).join(' ');
+}
+
 export interface AdminDatabaseExport {
   gifts: GiftRecord[];
   wishes: WishRecord[];
+  guests: GuestRecord[];
 }
 
 export class ApiError extends Error {
@@ -91,15 +120,45 @@ export async function getAdminDatabase(): Promise<AdminDatabaseExport> {
   return request('/api/admin/data');
 }
 
+export async function addGuest(params: {
+  name: string;
+  honorific: string;
+  phone: string;
+  party_size: number;
+  notes: string;
+}): Promise<number> {
+  const result = await request<{ id: number }>('/api/admin/guests', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+  return result.id;
+}
+
+export async function updateGuest(
+  id: number,
+  params: { name: string; honorific: string; phone: string; party_size: number; notes: string },
+): Promise<void> {
+  await request(`/api/admin/guests/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(params),
+  });
+}
+
+export async function getGuestById(id: number): Promise<{ id: number; name: string; honorific: string }> {
+  return request(`/api/guests/${id}`);
+}
+
 export async function exportAdminDatabase(): Promise<AdminDatabaseExport> {
   return request('/api/admin/export');
 }
 
-export async function importLegacyDatabase(data: AdminDatabaseExport): Promise<void> {
+export async function importLegacyDatabase(
+  data: Omit<AdminDatabaseExport, 'guests'> & { guests?: GuestRecord[] },
+): Promise<void> {
   await request('/api/admin/import', { method: 'POST', body: JSON.stringify(data) });
 }
 
-export async function deleteAdminRecord(type: 'gifts' | 'wishes', id: number): Promise<void> {
+export async function deleteAdminRecord(type: 'gifts' | 'wishes' | 'guests', id: number): Promise<void> {
   await request(`/api/admin/${type}/${id}`, { method: 'DELETE' });
 }
 

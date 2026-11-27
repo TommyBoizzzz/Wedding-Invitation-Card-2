@@ -11,17 +11,34 @@ import {
   clearAdminLoginFailures,
   deleteAllAdminData,
   deleteGift,
+  deleteGuest,
   deleteWish,
   importLegacyDatabase,
   initializeDatabase,
   isAdminLoginRateLimited,
   LegacyDatabase,
   listGifts,
+  listGuests,
   listWishes,
   recordAdminLoginFailure,
+  updateGuest,
 } from '../server/database.js';
 
 type JsonObject = Record<string, unknown>;
+const GUEST_HONORIFIC_VALUES = [
+  '',
+  'ឯកឧត្តម',
+  'លោកជំទាវ',
+  'លោកឧកញ៉ា',
+  'លោក',
+  'លោកស្រី',
+  'កញ្ញា',
+  'បង',
+  'ប្អូន',
+  'សម្លាញ់',
+  'មិត្ត',
+] as const;
+
 export interface ApiResponse {
   setHeader(name: string, value: string | number | readonly string[]): ApiResponse;
   status(statusCode: number): ApiResponse;
@@ -51,12 +68,43 @@ function isOneOf<T extends string>(value: unknown, choices: readonly T[]): value
   return typeof value === 'string' && choices.includes(value as T);
 }
 
+interface GuestDetails {
+  name: string;
+  honorific: string;
+  phone: string;
+  party_size: number;
+  notes: string;
+}
+
+function getGuestDetails(body: JsonObject): GuestDetails | null {
+  const name = getString(body, 'name', 120);
+  const honorific = body.honorific === undefined ? '' : getString(body, 'honorific', 80);
+  const phone = getString(body, 'phone', 40);
+  const notes = getString(body, 'notes', 1000);
+  const partySize = body.party_size;
+  if (
+    !name ||
+    honorific === null ||
+    !isOneOf(honorific, GUEST_HONORIFIC_VALUES) ||
+    phone === null ||
+    notes === null ||
+    typeof partySize !== 'number' ||
+    !Number.isInteger(partySize) ||
+    partySize < 1 ||
+    partySize > 100
+  ) {
+    return null;
+  }
+  return { name, honorific, phone, party_size: partySize, notes };
+}
+
 function isLegacyDatabase(value: unknown): value is LegacyDatabase {
   const data = getBody(value);
   if (!data || !Array.isArray(data.gifts) || !Array.isArray(data.wishes)) {
     return false;
   }
-  if (data.gifts.length + data.wishes.length > 250) return false;
+  const guests = data.guests === undefined ? [] : data.guests;
+  if (!Array.isArray(guests) || data.gifts.length + data.wishes.length + guests.length > 250) return false;
 
   const validText = (text: unknown, maxLength: number, required = false) =>
     typeof text === 'string' &&
@@ -91,6 +139,20 @@ function isLegacyDatabase(value: unknown): value is LegacyDatabase {
       Number(wish.hearts) >= 0 &&
       validText(wish.created_at, 40, true)
     );
+  }) && guests.every(row => {
+    const guest = getBody(row);
+    return Boolean(
+      guest &&
+      validId(guest.id) &&
+      validText(guest.name, 120, true) &&
+      (guest.honorific === undefined || isOneOf(guest.honorific, GUEST_HONORIFIC_VALUES)) &&
+      validText(guest.phone, 40) &&
+      Number.isInteger(guest.party_size) &&
+      Number(guest.party_size) >= 1 &&
+      Number(guest.party_size) <= 100 &&
+      validText(guest.notes, 1000) &&
+      validText(guest.created_at, 40, true)
+    );
   });
 }
 
@@ -115,6 +177,27 @@ export default async function handler(req: VercelRequest, res: ApiResponse) {
   const body = getBody(req.body);
 
   try {
+    const publicGuestMatch = path.match(/^guests\/(\d+)$/);
+    if (publicGuestMatch) {
+      if (!requireMethod(req, res, 'GET')) return;
+      const id = Number(publicGuestMatch[1]);
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return json(res, 400, { error: 'Invalid guest ID' });
+      }
+      const db = await initializeDatabase();
+      const result = await db.execute({
+        sql: 'SELECT id, name, honorific FROM guests WHERE id = ?',
+        args: [id],
+      });
+      const guest = result.rows[0];
+      if (!guest) return json(res, 404, { error: 'Guest not found' });
+      return json(res, 200, {
+        id: Number(guest.id),
+        name: String(guest.name),
+        honorific: String(guest.honorific ?? ''),
+      });
+    }
+
     if (path === 'admin/login') {
       if (!requireMethod(req, res, 'POST')) return;
       const ipHash = getAdminLoginIpHash(req);
@@ -147,11 +230,12 @@ export default async function handler(req: VercelRequest, res: ApiResponse) {
           return json(res, 200, { deleted });
         }
         if (!requireMethod(req, res, 'GET')) return;
-        const [gifts, wishes] = await Promise.all([
+        const [gifts, wishes, guests] = await Promise.all([
           listGifts(),
           listWishes(),
+          listGuests(),
         ]);
-        const data = { gifts, wishes };
+        const data = { gifts, wishes, guests };
         if (path === 'admin/export') {
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           res.setHeader(
@@ -176,11 +260,51 @@ export default async function handler(req: VercelRequest, res: ApiResponse) {
           imported: {
             gifts: body.gifts.length,
             wishes: body.wishes.length,
+            guests: body.guests?.length ?? 0,
           },
         });
       }
 
-      const adminRecordMatch = path.match(/^admin\/(gifts|wishes)\/(\d+)$/);
+      if (path === 'admin/guests') {
+        if (!requireMethod(req, res, 'POST')) return;
+        if (!body) return json(res, 400, { error: 'Invalid request body' });
+        const guestDetails = getGuestDetails(body);
+        if (!guestDetails) return json(res, 400, { error: 'Invalid guest details' });
+
+        const db = await initializeDatabase();
+        const result = await db.execute({
+          sql: `INSERT INTO guests (name, honorific, phone, party_size, notes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
+          args: [
+            guestDetails.name,
+            guestDetails.honorific,
+            guestDetails.phone,
+            guestDetails.party_size,
+            guestDetails.notes,
+            createdAt(),
+          ],
+        });
+        const guest = result.rows[0];
+        if (!guest) throw new Error('Guest insert did not return a record ID');
+        return json(res, 201, { id: Number(guest.id) });
+      }
+
+      const guestUpdateMatch = path.match(/^admin\/guests\/(\d+)$/);
+      if (guestUpdateMatch && req.method === 'PATCH') {
+        const id = Number(guestUpdateMatch[1]);
+        if (!Number.isSafeInteger(id) || id <= 0) {
+          return json(res, 400, { error: 'Invalid guest ID' });
+        }
+        if (!body) return json(res, 400, { error: 'Invalid request body' });
+        const guestDetails = getGuestDetails(body);
+        if (!guestDetails) return json(res, 400, { error: 'Invalid guest details' });
+
+        const updated = await updateGuest(id, guestDetails);
+        if (!updated) return json(res, 404, { error: 'Guest not found' });
+        return json(res, 200, { updated: true });
+      }
+
+      const adminRecordMatch = path.match(/^admin\/(gifts|wishes|guests)\/(\d+)$/);
       if (adminRecordMatch) {
         if (!requireMethod(req, res, 'DELETE')) return;
         const id = Number(adminRecordMatch[2]);
@@ -189,7 +313,9 @@ export default async function handler(req: VercelRequest, res: ApiResponse) {
         }
         const deleted = adminRecordMatch[1] === 'gifts'
           ? await deleteGift(id)
-          : await deleteWish(id);
+          : adminRecordMatch[1] === 'wishes'
+            ? await deleteWish(id)
+            : await deleteGuest(id);
         if (!deleted) return json(res, 404, { error: 'Record not found' });
         return json(res, 200, { deleted: true });
       }

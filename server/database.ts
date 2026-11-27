@@ -4,6 +4,15 @@ let client: Client | null = null;
 let initialization: Promise<void> | null = null;
 
 export interface LegacyDatabase {
+  guests?: Array<{
+    id: number;
+    name: string;
+    honorific?: string;
+    phone: string;
+    party_size: number;
+    notes: string;
+    created_at: string;
+  }>;
   gifts: Array<{
     id: number;
     sender_name: string;
@@ -59,6 +68,15 @@ export async function initializeDatabase(): Promise<Client> {
           wish_message TEXT NOT NULL DEFAULT '',
           created_at TEXT NOT NULL
         )`,
+        `CREATE TABLE IF NOT EXISTS guests (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          honorific TEXT NOT NULL DEFAULT '',
+          phone TEXT NOT NULL DEFAULT '',
+          party_size INTEGER NOT NULL DEFAULT 1 CHECK (party_size BETWEEN 1 AND 100),
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL
+        )`,
         `CREATE TABLE IF NOT EXISTS app_metadata (
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
@@ -69,6 +87,10 @@ export async function initializeDatabase(): Promise<Client> {
           window_started_at INTEGER NOT NULL
         )`,
       ], 'write');
+      const guestColumns = await db.execute('PRAGMA table_info(guests)');
+      if (!guestColumns.rows.some(row => String(row.name) === 'honorific')) {
+        await db.execute("ALTER TABLE guests ADD COLUMN honorific TEXT NOT NULL DEFAULT ''");
+      }
     })().catch(error => {
       initialization = null;
       throw error;
@@ -87,7 +109,8 @@ export async function importLegacyDatabase(data: LegacyDatabase, importToken: st
             SELECT 'legacy_import', ?
             WHERE NOT EXISTS (SELECT 1 FROM app_metadata WHERE key = 'legacy_import')
               AND NOT EXISTS (SELECT 1 FROM gifts)
-              AND NOT EXISTS (SELECT 1 FROM wishes)`,
+              AND NOT EXISTS (SELECT 1 FROM wishes)
+              AND NOT EXISTS (SELECT 1 FROM guests)`,
       args: [importToken],
     },
     ...data.gifts.map(row => ({
@@ -101,6 +124,21 @@ export async function importLegacyDatabase(data: LegacyDatabase, importToken: st
             SELECT ?, ?, ?, ?, ?, ?
             WHERE EXISTS (SELECT 1 FROM app_metadata WHERE key = 'legacy_import' AND value = ?)`,
       args: [row.id, row.sender_name, row.relationship, row.message, row.hearts, row.created_at, importToken],
+    })),
+    ...(data.guests ?? []).map(row => ({
+      sql: `INSERT INTO guests (id, name, honorific, phone, party_size, notes, created_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?
+            WHERE EXISTS (SELECT 1 FROM app_metadata WHERE key = 'legacy_import' AND value = ?)`,
+      args: [
+        row.id,
+        row.name,
+        row.honorific ?? '',
+        row.phone,
+        row.party_size,
+        row.notes,
+        row.created_at,
+        importToken,
+      ],
     })),
   ];
   const result = await db.batch(statements, 'write');
@@ -191,6 +229,40 @@ export async function listWishes() {
     hearts: numeric(row, 'hearts'),
     created_at: text(row, 'created_at'),
   }));
+}
+
+export async function listGuests() {
+  const db = await initializeDatabase();
+  const result = await db.execute(
+    'SELECT id, name, honorific, phone, party_size, notes, created_at FROM guests ORDER BY id DESC',
+  );
+  return result.rows.map(row => ({
+    id: numeric(row, 'id'),
+    name: text(row, 'name'),
+    honorific: text(row, 'honorific'),
+    phone: text(row, 'phone'),
+    party_size: numeric(row, 'party_size'),
+    notes: text(row, 'notes'),
+    created_at: text(row, 'created_at'),
+  }));
+}
+
+export async function deleteGuest(id: number): Promise<boolean> {
+  const db = await initializeDatabase();
+  const result = await db.execute({ sql: 'DELETE FROM guests WHERE id = ?', args: [id] });
+  return result.rowsAffected > 0;
+}
+
+export async function updateGuest(
+  id: number,
+  guest: { name: string; honorific: string; phone: string; party_size: number; notes: string },
+): Promise<boolean> {
+  const db = await initializeDatabase();
+  const result = await db.execute({
+    sql: 'UPDATE guests SET name = ?, honorific = ?, phone = ?, party_size = ?, notes = ? WHERE id = ?',
+    args: [guest.name, guest.honorific, guest.phone, guest.party_size, guest.notes, id],
+  });
+  return result.rowsAffected > 0;
 }
 
 export async function deleteGift(id: number): Promise<boolean> {

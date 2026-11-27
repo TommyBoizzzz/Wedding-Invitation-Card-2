@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MailOpen,
   Volume2,
@@ -14,6 +14,7 @@ type SplashScreenProps = {
   isMusicPlaying?: boolean;
   onMusicToggle?: () => void;
   onOpenInvitation?: () => void;
+  initialGuestName?: string;
 };
 
 // Read guest name from ?to= or ?name=
@@ -28,12 +29,19 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   isMusicPlaying = false,
   onMusicToggle,
   onOpenInvitation,
+  initialGuestName = '',
 }) => {
   const shouldReduceMotion = useReducedMotion();
 
-  const [guestName, setGuestName] = useState<string>(getGuestNameFromUrl);
+  const [guestName, setGuestName] = useState<string>(initialGuestName || getGuestNameFromUrl);
   const [isEditingGuest, setIsEditingGuest] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
+
+  useEffect(() => {
+    if (initialGuestName) {
+      setGuestName(initialGuestName);
+    }
+  }, [initialGuestName]);
 
   const t = {
     groomLabel: 'កូនកំលោះ',

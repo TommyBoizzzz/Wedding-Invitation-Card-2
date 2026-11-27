@@ -10,15 +10,14 @@ import { Gallery } from './components/Gallery';
 import { WishesGuestbook } from './components/WishesGuestbook';
 import { GratitudeSection } from './components/GratitudeSection';
 import { AudioPlayer } from './components/AudioPlayer';
-import { AdminGuestListModal } from './components/AdminGuestListModal';
-import { InviteLinkGeneratorModal } from './components/InviteLinkGeneratorModal';
 import { PreWeddingVideo } from './components/PreWeddingVideo';
+import { AdminPage } from './components/AdminPage';
 import { Heart } from 'lucide-react';
+import { formatGuestName, getGuestById } from './lib/sqlite';
 
-export default function App() {
-  const [isAdminOpen, setIsAdminOpen] = useState<boolean>(false);
-  const [isInviteModalOpen, setIsInviteModalOpen] = useState<boolean>(false);
+function WeddingInvitationApp() {
   const [guestName, setGuestName] = useState<string>('');
+  const [guestLookupError, setGuestLookupError] = useState<string>('');
   const [isPreWeddingVisible, setIsPreWeddingVisible] = useState<boolean>(false);
   const [isSplashVisible, setIsSplashVisible] = useState<boolean>(true);
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
@@ -29,12 +28,31 @@ export default function App() {
   };
 
   useEffect(() => {
-    // Read URL search params: ?to=... or ?guest=... or ?name=...
+    let cancelled = false;
+    // Load a saved guest by ID, or support older name-based invite links.
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
-      const nameFromUrl = searchParams.get('to') || searchParams.get('guest') || searchParams.get('name');
-      if (nameFromUrl) {
-        setGuestName(nameFromUrl.trim());
+      const guestIdParam = searchParams.get('guestId');
+      if (guestIdParam !== null) {
+        const guestId = Number(guestIdParam);
+        if (!Number.isSafeInteger(guestId) || guestId <= 0) {
+          setGuestLookupError('This guest invitation link is invalid.');
+        } else {
+          void getGuestById(guestId)
+            .then(guest => {
+              if (!cancelled) setGuestName(formatGuestName(guest));
+            })
+            .catch(error => {
+              if (cancelled) return;
+              console.error('Failed to load invited guest:', error);
+              setGuestLookupError('This guest invitation could not be found.');
+            });
+        }
+      } else {
+        const nameFromUrl = searchParams.get('to') || searchParams.get('guest') || searchParams.get('name');
+        if (nameFromUrl) {
+          setGuestName(nameFromUrl.trim());
+        }
       }
 
       const storedMusicState = window.localStorage.getItem('wedding-music-enabled');
@@ -42,6 +60,9 @@ export default function App() {
         setIsMusicPlaying(true);
       }
     }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -59,6 +80,7 @@ export default function App() {
       ) : isSplashVisible ? (
         <SplashScreen
           isMusicPlaying={isMusicPlaying}
+          initialGuestName={guestName}
           onMusicToggle={() => setIsMusicPlaying((prev) => !prev)}
           onOpenInvitation={() => {
             setIsSplashVisible(false);
@@ -74,13 +96,18 @@ export default function App() {
           </div>
 
           {/* Top Navbar */}
-          <Navbar onOpenAdmin={() => setIsAdminOpen(true)} />
+          <Navbar />
+          {guestLookupError && (
+            <p role="alert" className="relative z-10 mx-auto mt-4 max-w-3xl rounded-xl bg-rose-100 px-4 py-3 text-center text-sm text-rose-900">
+              {guestLookupError}
+            </p>
+          )}
 
           {/* Main Content Sections */}
           <main className="relative z-10 flex-1 flex flex-col space-y-4 sm:space-y-8">
-            <HeroSection />
+            <HeroSection guestName={guestName} />
             <Countdown />
-            <InvitationCard />
+            <InvitationCard guestName={guestName} />
             <LocationMap />
             <GiftMoneyQR initialGuestName={guestName} />
             <WishesGuestbook initialGuestName={guestName} />
@@ -103,24 +130,15 @@ export default function App() {
             </p>
           </footer>
 
-          {/* Admin / Host Guest List & SQLite Manager Modal */}
-          <AdminGuestListModal
-            isOpen={isAdminOpen}
-            onClose={() => setIsAdminOpen(false)}
-            onOpenInviteGenerator={() => {
-              setIsAdminOpen(false);
-              setIsInviteModalOpen(true);
-            }}
-          />
-
-          {/* Personalized Invitation Link Generator Modal */}
-          <InviteLinkGeneratorModal
-            isOpen={isInviteModalOpen}
-            onClose={() => setIsInviteModalOpen(false)}
-            initialName={guestName || ''}
-          />
         </>
       )}
     </div>
   );
+}
+
+export default function App() {
+  if (typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/admin') {
+    return <AdminPage />;
+  }
+  return <WeddingInvitationApp />;
 }

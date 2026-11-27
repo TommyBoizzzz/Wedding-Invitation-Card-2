@@ -1,31 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { X, Link2, Copy, Check, Send, QrCode, Download, ExternalLink, Share2, MessageCircle } from 'lucide-react';
 import { generateQrDataUrl } from '../lib/qrHelper';
+import { GUEST_HONORIFICS } from '../lib/sqlite';
 
 interface InviteLinkGeneratorModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialName?: string;
+  guestId?: number;
 }
-
-const HONORIFICS = [
-  { label: 'គ្មាន (None)', value: '' },
-  { label: 'ឯកឧត្តម', value: 'ឯកឧត្តម ' },
-  { label: 'លោកជំទាវ', value: 'លោកជំទាវ ' },
-  { label: 'លោកឧកញ៉ា', value: 'លោកឧកញ៉ា ' },
-  { label: 'លោក', value: 'លោក ' },
-  { label: 'លោកស្រី', value: 'លោកស្រី ' },
-  { label: 'កញ្ញា', value: 'កញ្ញា ' },
-  { label: 'បង', value: 'បង ' },
-  { label: 'ប្អូន', value: 'ប្អូន' },
-  { label: 'សម្លាញ់', value: 'សម្លាញ់ ' },
-  { label: 'មិត្ត', value: 'មិត្ត ' },
-];
 
 export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> = ({
   isOpen,
   onClose,
-  initialName = ''
+  initialName = '',
+  guestId,
 }) => {
   const [honorific, setHonorific] = useState<string>('');
   const [guestName, setGuestName] = useState<string>(initialName || 'test');
@@ -34,19 +23,29 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
   const [messengerNotice, setMessengerNotice] = useState<string>('');
   const [qrSrc, setQrSrc] = useState<string>('');
 
-  const fullName = `${honorific}${guestName}`.trim();
+  const fullName = guestId
+    ? guestName.trim()
+    : [honorific.trim(), guestName.trim()].filter(Boolean).join(' ');
 
   // Construct URL prioritizing the public shared App URL
   const baseUrl = (import.meta.env.VITE_APP_URL as string) || (typeof window !== 'undefined'
-    ? `${window.location.protocol}//${window.location.host}${window.location.pathname}`
+    ? `${window.location.origin}/`
     : '');
 
-  const inviteUrl = fullName
-    ? `${baseUrl}?to=${encodeURIComponent(fullName)}`
+  const inviteUrl = guestId
+    ? `${baseUrl.replace(/\/+$/, '')}/?guestId=${guestId}`
+    : fullName
+      ? `${baseUrl.replace(/\/+$/, '')}/?to=${encodeURIComponent(fullName)}`
     : baseUrl;
 
   const inviteCaption = `សូមគោរពអញ្ជើញ ${fullName || 'ភ្ញៀវកិត្តិយស'} ចូលរួមពិធីសិរីមង្គលអាពាហ៍ពិពាហ៍ ហេង គីមហ៊ &​ សន ធារ៉ា (២៣ មករា ២០២៦)`;
   const shareMessage = `${inviteCaption}\n${inviteUrl}`;
+
+  useEffect(() => {
+    if (isOpen) {
+      setGuestName(initialName || 'test');
+    }
+  }, [isOpen, initialName]);
 
   useEffect(() => {
     if (inviteUrl) {
@@ -121,7 +120,7 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
           <div className="flex items-center gap-2">
             <Link2 className="w-5 h-5 text-amber-700" />
             <h3 className="text-base sm:text-lg font-bold text-amber-950 font-khmer-title">
-              បង្កើតតំណភ្ជាប់អញ្ជើញភ្ញៀវផ្ទាល់ខ្លួន
+              តំណភ្ជាប់អញ្ជើញសម្រាប់ភ្ញៀវ
             </h3>
           </div>
           <button
@@ -135,12 +134,14 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           <p className="text-xs text-stone-600 leading-relaxed">
-            លោកអ្នកគ្រាន់តែបញ្ចូលឈ្មោះភ្ញៀវ (ឧ. <strong>test</strong> ឬ <strong>បង សុខា</strong>) ប្រព័ន្ធនឹងបង្កើតតំណភ្ជាប់ (Link) ផ្ទាល់ខ្លួនភ្លាមៗ។ នៅពេលភ្ញៀវបើក Link នោះ គេហទំព័រនឹងបង្ហាញលិខិតអញ្ជើញដែលមានឈ្មោះគាត់ផ្ទាល់ និងបំពេញឈ្មោះគាត់ក្នុងទម្រង់ចុះឈ្មោះ ដោយស្វ័យប្រវត្តិ!
+            {guestId
+              ? <>តំណភ្ជាប់នេះភ្ជាប់ជាមួយ Guest ID <strong>#{guestId}</strong>។ នៅពេលភ្ញៀវបើក Link ប្រព័ន្ធនឹងបង្ហាញឈ្មោះដែលបានរក្សាទុកសម្រាប់ភ្ញៀវនេះ។</>
+              : 'តំណភ្ជាប់នេះត្រូវបានបង្កើតសម្រាប់ភ្ញៀវ។ នៅពេលភ្ញៀវបើក Link នោះ លិខិតអញ្ជើញនឹងបង្ហាញឈ្មោះរបស់គាត់ផ្ទាល់។'}
           </p>
 
           {/* Form */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
+          <div className={`grid grid-cols-1 gap-3 ${guestId ? '' : 'sm:grid-cols-3'}`}>
+            {!guestId && <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
                 គោរមងារ / ស័ក្តិ
               </label>
@@ -149,18 +150,19 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
                 onChange={e => setHonorific(e.target.value)}
                 className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
               >
-                {HONORIFICS.map((h, i) => (
+                {GUEST_HONORIFICS.map((h, i) => (
                   <option key={i} value={h.value}>{h.label}</option>
                 ))}
               </select>
-            </div>
+            </div>}
 
-            <div className="sm:col-span-2">
+            <div className={guestId ? '' : 'sm:col-span-2'}>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
                 ឈ្មោះភ្ញៀវកិត្តិយស <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
+                readOnly={Boolean(guestId)}
                 value={guestName}
                 onChange={e => setGuestName(e.target.value)}
                 placeholder="ឧ. លោក ហេង គីមហត និងភរិយា"
@@ -172,7 +174,7 @@ export const InviteLinkGeneratorModal: React.FC<InviteLinkGeneratorModalProps> =
           {/* Generated Link Preview */}
           <div className="space-y-2 bg-stone-50 p-3.5 rounded-2xl border border-stone-200">
             <span className="text-[11px] font-bold text-stone-600 uppercase tracking-wider block">
-              តំណភ្ជាប់ផ្ទាល់ខ្លួនសម្រាប់ «{fullName || 'ភ្ញៀវ'}»
+              តំណភ្ជាប់សម្រាប់ «{fullName || 'ភ្ញៀវ'}»{guestId ? ` · Guest ID #${guestId}` : ''}
             </span>
             <div className="flex items-center gap-2">
               <input

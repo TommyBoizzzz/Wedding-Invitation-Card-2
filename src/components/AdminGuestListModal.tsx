@@ -1,17 +1,38 @@
-import React, { useState, useEffect } from 'react';
-import { X, Download, Database, Search, Lock, KeyRound, LogOut, Trash2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  X,
+  Download,
+  Database,
+  Search,
+  Lock,
+  KeyRound,
+  LogOut,
+  Trash2,
+  Plus,
+  UsersRound,
+  Gift,
+  MessageSquareHeart,
+  Link2,
+  ArrowLeft,
+  Pencil,
+} from 'lucide-react';
 import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
 import {
   exportAdminDatabase,
+  addGuest,
   getAdminDatabase,
   ApiError,
   deleteAdminRecord,
   deleteAllAdminData,
   GiftRecord,
+  GuestRecord,
   importLegacyDatabase,
   loginAdmin,
   logoutAdmin,
+  updateGuest,
   WishRecord,
+  GUEST_HONORIFICS,
+  formatGuestName,
 } from '../lib/sqlite';
 
 function parseLegacyBank(value: unknown): GiftRecord['bank'] {
@@ -31,27 +52,39 @@ function csvCell(value: unknown): string {
 interface AdminGuestListModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenInviteGenerator?: () => void;
+  onOpenInviteGenerator?: (guestName?: string, guestId?: number) => void;
+  pageMode?: boolean;
 }
 
 export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
   isOpen,
   onClose,
-  onOpenInviteGenerator
+  onOpenInviteGenerator,
+  pageMode = false,
 }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [checkingSession, setCheckingSession] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'gifts' | 'wishes'>('gifts');
+  const [activeTab, setActiveTab] = useState<'guests' | 'gifts' | 'wishes'>('guests');
   const [gifts, setGifts] = useState<GiftRecord[]>([]);
   const [wishes, setWishes] = useState<WishRecord[]>([]);
+  const [guests, setGuests] = useState<GuestRecord[]>([]);
+  const [guestForm, setGuestForm] = useState({
+    name: '',
+    honorific: '',
+    phone: '',
+    party_size: 1,
+    notes: '',
+  });
+  const [editingGuestId, setEditingGuestId] = useState<number | null>(null);
   const [search, setSearch] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [adminError, setAdminError] = useState<string>('');
   const [importing, setImporting] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [adminNotice, setAdminNotice] = useState<string>('');
+  const guestNameInputRef = useRef<HTMLInputElement>(null);
 
   const handleClose = () => {
     setAdminError('');
@@ -59,9 +92,34 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     onClose();
   };
 
-  const handleOpenInviteGenerator = () => {
+  const handleOpenInviteGenerator = (guestName?: string, guestId?: number) => {
     if (!isAuthenticated || !onOpenInviteGenerator) return;
-    onOpenInviteGenerator();
+    onOpenInviteGenerator(guestName, guestId);
+  };
+
+  const handleStartGuestCreation = () => {
+    setEditingGuestId(null);
+    setGuestForm({ name: '', honorific: '', phone: '', party_size: 1, notes: '' });
+    setActiveTab('guests');
+    window.setTimeout(() => guestNameInputRef.current?.focus(), 0);
+  };
+
+  const handleEditGuest = (guest: GuestRecord) => {
+    setEditingGuestId(guest.id);
+    setGuestForm({
+      name: guest.name,
+      honorific: guest.honorific,
+      phone: guest.phone,
+      party_size: guest.party_size,
+      notes: guest.notes,
+    });
+    setActiveTab('guests');
+    window.setTimeout(() => guestNameInputRef.current?.focus(), 0);
+  };
+
+  const handleCancelGuestEdit = () => {
+    setEditingGuestId(null);
+    setGuestForm({ name: '', honorific: '', phone: '', party_size: 1, notes: '' });
   };
 
   const handleLogout = async () => {
@@ -124,6 +182,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
       const data = await getAdminDatabase();
       setGifts(data.gifts);
       setWishes(data.wishes);
+      setGuests(data.guests);
     } catch (err) {
       console.error('Failed to load admin data:', err);
       if (err instanceof ApiError && err.status === 401) {
@@ -156,8 +215,8 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     }
   };
 
-  const handleDeleteRecord = async (type: 'gifts' | 'wishes', id: number, name: string) => {
-    const recordType = type === 'gifts' ? 'ចំណងដៃ' : 'សារជូនពរ';
+  const handleDeleteRecord = async (type: 'gifts' | 'wishes' | 'guests', id: number, name: string) => {
+    const recordType = type === 'gifts' ? 'ចំណងដៃ' : type === 'wishes' ? 'សារជូនពរ' : 'បញ្ជីភ្ញៀវ';
     if (!window.confirm(`តើអ្នកប្រាកដថាចង់លុប ${recordType} របស់ ${name} មែនទេ? ការលុបនេះមិនអាចត្រឡប់វិញបានទេ។`)) return;
 
     setDeleting(true);
@@ -165,11 +224,43 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     setAdminNotice('');
     try {
       await deleteAdminRecord(type, id);
+      if (type === 'guests' && editingGuestId === id) handleCancelGuestEdit();
       setAdminNotice(`បានលុប${recordType}របស់ ${name} រួចរាល់។`);
       await loadData();
     } catch (err) {
       console.error('Failed to delete admin record:', err);
       setAdminError('មិនអាចលុបទិន្នន័យបានទេ។ សូមព្យាយាមម្ដងទៀត។');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleAddGuest = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setDeleting(true);
+    setAdminError('');
+    setAdminNotice('');
+    const savedGuestName = formatGuestName(guestForm);
+    const wasEditing = editingGuestId !== null;
+    try {
+      let guestId: number | null = editingGuestId;
+      if (editingGuestId !== null) {
+        await updateGuest(editingGuestId, guestForm);
+      } else {
+        guestId = await addGuest(guestForm);
+      }
+      setGuestForm({ name: '', honorific: '', phone: '', party_size: 1, notes: '' });
+      setEditingGuestId(null);
+      setAdminNotice(wasEditing
+        ? `បានកែប្រែកំណត់ត្រាភ្ញៀវ ${savedGuestName} រួចរាល់។`
+        : `បានរក្សាទុកកំណត់ត្រាភ្ញៀវ ${savedGuestName} រួចរាល់។`);
+      await loadData();
+      if (!wasEditing && guestId !== null) {
+        handleOpenInviteGenerator(savedGuestName, guestId);
+      }
+    } catch (err) {
+      console.error('Failed to add guest record:', err);
+      setAdminError('មិនអាចរក្សាទុកកំណត់ត្រាភ្ញៀវបានទេ។ សូមព្យាយាមម្ដងទៀត។');
     } finally {
       setDeleting(false);
     }
@@ -266,7 +357,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-    } else {
+    } else if (activeTab === 'wishes') {
       const header = 'ID,ឈ្មោះអ្នកជូនពរ,ទំនាក់ទំនង,សារ,បេះដូង,កាលបរិច្ឆេទ\n';
       const rows = wishes.map(w =>
         [w.id, w.sender_name, w.relationship, w.message, w.hearts, w.created_at].map(csvCell).join(',')
@@ -280,6 +371,20 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+    } else {
+      const header = 'ID,ឈ្មោះភ្ញៀវ,គោរមងារ,ទូរស័ព្ទ,ចំនួនភ្ញៀវ,កំណត់ចំណាំ,កាលបរិច្ឆេទ\n';
+      const rows = guests.map(guest =>
+        [guest.id, guest.name, guest.honorific, guest.phone, guest.party_size, guest.notes, guest.created_at].map(csvCell).join(',')
+      ).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `wedding_guests_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     }
   };
 
@@ -287,7 +392,9 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
 
   if (!isAuthenticated) {
     return (
-      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className={pageMode
+        ? 'min-h-screen bg-[#f7f5ef] flex items-center justify-center p-4'
+        : 'fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4'}>
         <div className="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-8 shadow-2xl border border-stone-200 text-center relative">
           <button
             onClick={handleClose}
@@ -307,7 +414,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
           <p className="text-xs text-stone-500 mt-1 mb-5">
             {checkingSession
               ? 'កំពុងផ្ទៀងផ្ទាត់សម័យ Admin...'
-                : 'សូមបញ្ចូល PIN ដើម្បីពិនិត្យទិន្នន័យចំណងដៃ និងសារជូនពរ។ ការចូលនឹងត្រូវចងចាំក្នុង browser នេះ រហូតដល់ចេញពី Admin។'}
+                : 'សូមបញ្ចូល PIN ដើម្បីគ្រប់គ្រងបញ្ជីភ្ញៀវ ចំណងដៃ និងសារជូនពរ។ ការចូលនឹងត្រូវចងចាំក្នុង browser នេះ រហូតដល់ចេញពី Admin។'}
           </p>
 
           {adminError && (
@@ -359,54 +466,127 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     w.sender_name.toLowerCase().includes(search.toLowerCase()) ||
     w.message.toLowerCase().includes(search.toLowerCase())
   );
+  const filteredGuests = guests.filter(guest =>
+    guest.name.toLowerCase().includes(search.toLowerCase()) ||
+    guest.phone.toLowerCase().includes(search.toLowerCase()) ||
+    guest.notes.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden">
+    <div className={pageMode
+      ? 'min-h-screen bg-[#f5f4ee]'
+      : 'fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5'}>
+      <div className={pageMode
+        ? 'bg-transparent w-full min-h-screen flex flex-col overflow-hidden'
+        : 'bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden'}>
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 bg-amber-50/50">
-          <div>
-            <div className="flex items-center gap-2">
-              <Database className="w-5 h-5 text-amber-700" />
-              <h3 className="text-base sm:text-lg font-bold text-amber-950 font-khmer-title">
-                ប្រព័ន្ធគ្រប់គ្រងភ្ញៀវ & SQLite Database
-              </h3>
+        <div className={pageMode
+          ? 'flex flex-wrap items-center justify-between gap-4 bg-[#1f3528] px-5 py-4 text-white shadow-lg sm:px-8 lg:px-12'
+          : 'flex items-center justify-between px-6 py-4 border-b border-stone-200 bg-amber-50/50'}>
+          <div className="flex items-center gap-3">
+            <div className={pageMode
+              ? 'flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300'
+              : 'hidden'}>
+              <Database className="h-5 w-5" />
             </div>
-            <p className="text-xs text-stone-500 mt-0.5">
-              សម្រាប់ម្ចាស់ដើមការពិនិត្យទិន្នន័យចំណងដៃ និងសារជូនពរ
-            </p>
+            <div>
+              {pageMode && <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-300">Wedding administration</p>}
+              <h3 className={pageMode
+                ? 'text-lg font-bold text-white sm:text-xl'
+                : 'text-base sm:text-lg font-bold text-amber-950 font-khmer-title'}>
+                {pageMode ? 'Admin Dashboard' : 'ប្រព័ន្ធគ្រប់គ្រងភ្ញៀវ & SQLite Database'}
+              </h3>
+              <p className={pageMode ? 'mt-0.5 text-xs text-stone-300 sm:text-sm' : 'mt-0.5 text-xs text-stone-500'}>
+                {pageMode
+                  ? 'Manage your guests, gifts, and wedding wishes in one place.'
+                  : 'សម្រាប់ម្ចាស់ដើមការពិនិត្យទិន្នន័យភ្ញៀវ ចំណងដៃ និងសារជូនពរ'}
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {pageMode && onOpenInviteGenerator && (
+              <button
+                onClick={handleStartGuestCreation}
+                type="button"
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-[#1f3528] shadow-md shadow-black/10 transition hover:bg-amber-300 sm:text-sm"
+              >
+                <Plus className="h-4 w-4" />
+                បង្កើតភ្ញៀវ និងបង្កើត Link អញ្ជើញ
+              </button>
+            )}
+            {pageMode && (
+              <a
+                href="/"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2.5 text-xs font-medium text-stone-100 transition hover:bg-white/10 sm:text-sm"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                ទំព័រអញ្ជើញ
+              </a>
+            )}
             <button
               onClick={() => void handleLogout()}
               type="button"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 text-xs text-stone-700 hover:bg-stone-100 transition-colors"
+              className={pageMode
+                ? 'inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2.5 text-xs text-white transition hover:bg-white/10 sm:text-sm'
+                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 text-xs text-stone-700 hover:bg-stone-100 transition-colors'}
             >
               <LogOut className="w-3.5 h-3.5" />
               ចេញពី Admin
             </button>
-            <button
-              onClick={handleClose}
-              type="button"
-              aria-label="បិទ"
-              className="p-1.5 rounded-full hover:bg-stone-200 text-stone-600 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            {!pageMode && (
+              <button
+                onClick={handleClose}
+                type="button"
+                aria-label="បិទ"
+                className="p-1.5 rounded-full hover:bg-stone-200 text-stone-600 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Subheader Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-b border-stone-200">
+        {pageMode && (
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-3 px-5 pt-6 sm:grid-cols-3 sm:px-8 lg:px-12">
+            <div className="flex items-center gap-4 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800"><UsersRound className="h-5 w-5" /></span>
+              <div><p className="text-xs font-medium text-stone-500">Guest records</p><p className="text-2xl font-bold text-stone-900">{guests.length}</p></div>
+            </div>
+            <div className="flex items-center gap-4 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-800"><Gift className="h-5 w-5" /></span>
+              <div><p className="text-xs font-medium text-stone-500">Wedding gifts</p><p className="text-2xl font-bold text-stone-900">{gifts.length}</p></div>
+            </div>
+            <div className="flex items-center gap-4 rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-700"><MessageSquareHeart className="h-5 w-5" /></span>
+              <div><p className="text-xs font-medium text-stone-500">Wedding wishes</p><p className="text-2xl font-bold text-stone-900">{wishes.length}</p></div>
+            </div>
+          </div>
+        )}
+
+        <div className={pageMode
+          ? 'mx-auto mt-6 flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-4 sm:px-8 lg:px-12'
+          : 'flex flex-wrap items-center justify-between gap-3 px-6 py-3 border-b border-stone-200'}>
           {/* Tabs */}
           <div className="flex flex-wrap gap-2">
             <button
+              onClick={() => setActiveTab('guests')}
+              type="button"
+              className={`px-3 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
+                activeTab === 'guests'
+                  ? pageMode ? 'bg-[#1f3528] text-white shadow-sm' : 'bg-amber-700 text-white'
+                  : pageMode ? 'bg-stone-100 text-stone-700 hover:bg-stone-200' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+              }`}
+            >
+              ភ្ញៀវ ({guests.length})
+            </button>
+            <button
               onClick={() => setActiveTab('gifts')}
               type="button"
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+              className={`px-3 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
                 activeTab === 'gifts'
-                  ? 'bg-amber-700 text-white'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  ? pageMode ? 'bg-[#1f3528] text-white shadow-sm' : 'bg-amber-700 text-white'
+                  : pageMode ? 'bg-stone-100 text-stone-700 hover:bg-stone-200' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
               }`}
             >
               បញ្ជីចំណងដៃ ({gifts.length})
@@ -414,10 +594,10 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
             <button
               onClick={() => setActiveTab('wishes')}
               type="button"
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+              className={`px-3 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
                 activeTab === 'wishes'
-                  ? 'bg-amber-700 text-white'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  ? pageMode ? 'bg-[#1f3528] text-white shadow-sm' : 'bg-amber-700 text-white'
+                  : pageMode ? 'bg-stone-100 text-stone-700 hover:bg-stone-200' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
               }`}
             >
               សារជូនពរ ({wishes.length})
@@ -425,14 +605,14 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
           </div>
 
           {/* Export & Actions */}
-          <div className="flex items-center gap-2">
-            {onOpenInviteGenerator && (
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenInviteGenerator && !pageMode && (
               <button
-                onClick={handleOpenInviteGenerator}
+                onClick={() => handleOpenInviteGenerator()}
                 type="button"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               >
-                <span>+ បង្កើត Link ភ្ញៀវ</span>
+                <span>បង្កើតlinkសម្រាប់ភ្ញៀវ</span>
               </button>
             )}
             <button
@@ -474,21 +654,25 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
         </div>
 
         {/* Search Bar */}
-        <div className="px-6 py-2.5 bg-white border-b border-stone-100">
-          <div className="relative">
+        <div className={pageMode
+          ? 'mx-auto w-full max-w-7xl px-5 py-4 sm:px-8 lg:px-12'
+          : 'px-6 py-2.5 bg-white border-b border-stone-100'}>
+          <div className={pageMode ? 'relative max-w-xl' : 'relative'}>
             <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="ស្វែងរកតាមឈ្មោះ..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500"
+              className="w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-10 pr-3 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30"
             />
           </div>
         </div>
 
         {/* Table Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className={pageMode
+          ? 'mx-auto w-full max-w-7xl flex-1 overflow-y-auto px-5 pb-10 sm:px-8 lg:px-12'
+          : 'flex-1 overflow-y-auto p-4 sm:p-6'}>
           {adminNotice && (
             <div role="status" className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-center text-xs text-emerald-700">
               {adminNotice}
@@ -560,7 +744,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                 </table>
               </div>
             )
-          ) : (
+          ) : activeTab === 'wishes' ? (
             filteredWishes.length === 0 ? (
               <div className="py-12 text-center text-xs text-stone-500">
                 មិនទាន់មានសារជូនពរនៅឡើយទេ។
@@ -610,6 +794,151 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                 </table>
               </div>
             )
+          ) : (
+            <div className="space-y-5">
+              <form onSubmit={handleAddGuest} className="grid gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 lg:grid-cols-5">
+                <input
+                  ref={guestNameInputRef}
+                  required
+                  maxLength={120}
+                  aria-label="Guest name"
+                  placeholder="Guest name *"
+                  value={guestForm.name}
+                  onChange={event => setGuestForm(current => ({ ...current, name: event.target.value }))}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <select
+                  aria-label="Honorific or role"
+                  value={guestForm.honorific}
+                  onChange={event => setGuestForm(current => ({ ...current, honorific: event.target.value }))}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-700 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                  {GUEST_HONORIFICS.map(honorific => (
+                    <option key={honorific.value || 'none'} value={honorific.value}>
+                      {honorific.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="tel"
+                  maxLength={40}
+                  aria-label="Phone number"
+                  placeholder="Phone (optional)"
+                  value={guestForm.phone}
+                  onChange={event => setGuestForm(current => ({ ...current, phone: event.target.value }))}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  required
+                  aria-label="Party size"
+                  value={guestForm.party_size}
+                  onChange={event => setGuestForm(current => ({ ...current, party_size: Number(event.target.value) }))}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <input
+                  maxLength={1000}
+                  aria-label="Notes"
+                  placeholder="Notes (optional)"
+                  value={guestForm.notes}
+                  onChange={event => setGuestForm(current => ({ ...current, notes: event.target.value }))}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={deleting || !guestForm.name.trim() || guestForm.party_size < 1 || guestForm.party_size > 100}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-amber-700 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {editingGuestId === null
+                      ? <Plus className="h-3.5 w-3.5" />
+                      : <Pencil className="h-3.5 w-3.5" />}
+                    {editingGuestId === null ? 'រក្សាទុកភ្ញៀវ' : 'កែប្រែភ្ញៀវ'}
+                  </button>
+                  {editingGuestId !== null && (
+                    <button
+                      type="button"
+                      onClick={handleCancelGuestEdit}
+                      disabled={deleting}
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                    >
+                      បោះបង់
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {filteredGuests.length === 0 ? (
+                <div className="py-8 text-center text-xs text-stone-500">
+                  {guests.length === 0 ? 'មិនទាន់មានកំណត់ត្រាភ្ញៀវនៅឡើយទេ។' : 'រកមិនឃើញភ្ញៀវដែលត្រូវនឹងការស្វែងរកទេ។'}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[700px] text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-stone-200 text-stone-500 font-semibold">
+                        <th className="py-2 px-3">#</th>
+                        <th className="py-2 px-3">ឈ្មោះភ្ញៀវ</th>
+                        <th className="py-2 px-3">គោរមងារ</th>
+                        <th className="py-2 px-3">ទូរស័ព្ទ</th>
+                        <th className="py-2 px-3">ចំនួនភ្ញៀវ</th>
+                        <th className="py-2 px-3">កំណត់ចំណាំ</th>
+                        <th className="py-2 px-3">កាលបរិច្ឆេទ</th>
+                        <th className="py-2 px-3">សកម្មភាព</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {filteredGuests.map(guest => (
+                        <tr key={guest.id} className="hover:bg-stone-50">
+                          <td className="py-2.5 px-3 font-cinzel text-stone-400">{guest.id}</td>
+                          <td className="py-2.5 px-3 font-bold text-stone-900">{guest.name}</td>
+                          <td className="py-2.5 px-3 text-stone-600">{guest.honorific || '-'}</td>
+                          <td className="py-2.5 px-3 text-stone-600">{guest.phone || '-'}</td>
+                          <td className="py-2.5 px-3 text-stone-600">{guest.party_size}</td>
+                          <td className="max-w-xs truncate py-2.5 px-3 text-stone-600" title={guest.notes}>{guest.notes || '-'}</td>
+                          <td className="py-2.5 px-3 font-cinzel text-stone-400 whitespace-nowrap">{guest.created_at.split(' ')[0]}</td>
+                          <td className="py-2.5 px-3">
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => handleOpenInviteGenerator(formatGuestName(guest), guest.id)}
+                                type="button"
+                                disabled={deleting}
+                                aria-label={`បង្កើតតំណអញ្ជើញម្ដងទៀតសម្រាប់ ${guest.name}`}
+                                title="បើកតំណអញ្ជើញម្ដងទៀត"
+                                className="rounded-md p-1.5 text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                              >
+                                <Link2 className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => handleEditGuest(guest)}
+                                type="button"
+                                disabled={deleting}
+                                aria-label={`កែប្រែព័ត៌មាន ${guest.name}`}
+                                title="កែប្រែភ្ញៀវ"
+                                className="rounded-md p-1.5 text-stone-600 hover:bg-stone-100 disabled:opacity-50"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                            <button
+                              onClick={() => void handleDeleteRecord('guests', guest.id, guest.name)}
+                              type="button"
+                              disabled={deleting}
+                              aria-label={`លុបកំណត់ត្រាភ្ញៀវ ${guest.name}`}
+                              className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
