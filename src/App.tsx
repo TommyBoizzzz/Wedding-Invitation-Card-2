@@ -5,12 +5,10 @@ import { SplashScreen } from './components/SplashScreen';
 import { Countdown } from './components/Countdown';
 import { InvitationCard } from './components/InvitationCard';
 import { LocationMap } from './components/LocationMap';
-import { GiftMoneyQR } from './components/GiftMoneyQR';
 import { Gallery } from './components/Gallery';
 import { WishesGuestbook } from './components/WishesGuestbook';
 import { GratitudeSection } from './components/GratitudeSection';
 import { AudioPlayer } from './components/AudioPlayer';
-import { PreWeddingVideo } from './components/PreWeddingVideo';
 import { AdminPage } from './components/AdminPage';
 import { Heart } from 'lucide-react';
 import { formatGuestName, getGuestById } from './lib/sqlite';
@@ -25,15 +23,8 @@ function hasOpenedInvitationThisSession(): boolean {
 function WeddingInvitationApp() {
   const [guestName, setGuestName] = useState<string>('');
   const [guestLookupError, setGuestLookupError] = useState<string>('');
-  const [isPreWeddingVisible, setIsPreWeddingVisible] = useState<boolean>(false);
   const [isSplashVisible, setIsSplashVisible] = useState<boolean>(() => !hasOpenedInvitationThisSession());
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(false);
-
-  const handlePreWeddingComplete = () => {
-    window.sessionStorage.setItem(INVITATION_OPENED_SESSION_KEY, 'true');
-    setIsPreWeddingVisible(false);
-    setIsSplashVisible(false);
-  };
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +71,7 @@ function WeddingInvitationApp() {
   }, [isMusicPlaying]);
 
   useEffect(() => {
-    if (isSplashVisible || isPreWeddingVisible || typeof window === 'undefined') return;
+    if (isSplashVisible || typeof window === 'undefined') return;
 
     const scrollKey = `wedding-scroll-position:${window.location.pathname}${window.location.search}`;
     const savedScrollPosition = Number(window.sessionStorage.getItem(scrollKey) || 0);
@@ -101,7 +92,7 @@ function WeddingInvitationApp() {
     };
     const restoreScrollPosition = () => {
       if (Number.isFinite(savedScrollPosition) && savedScrollPosition > 0) {
-        window.scrollTo(0, savedScrollPosition);
+        window.scrollTo({ top: savedScrollPosition, behavior: 'instant' });
       }
     };
     restoreFrame = window.requestAnimationFrame(() => {
@@ -118,15 +109,13 @@ function WeddingInvitationApp() {
       if (restoreFrame) window.cancelAnimationFrame(restoreFrame);
       window.history.scrollRestoration = previousScrollRestoration;
     };
-  }, [isSplashVisible, isPreWeddingVisible]);
+  }, [isSplashVisible]);
 
   return (
     <div className="theme-olive relative min-h-screen overflow-x-hidden text-stone-100 font-khmer-body flex flex-col selection:bg-amber-200 selection:text-amber-900">
       <AudioPlayer isPlaying={isMusicPlaying} onPlayingChange={setIsMusicPlaying} />
 
-      {isPreWeddingVisible ? (
-        <PreWeddingVideo onComplete={handlePreWeddingComplete} />
-      ) : isSplashVisible ? (
+      {isSplashVisible ? (
         <SplashScreen
           isMusicPlaying={isMusicPlaying}
           initialGuestName={guestName}
@@ -134,13 +123,12 @@ function WeddingInvitationApp() {
           onOpenInvitation={() => {
             window.sessionStorage.setItem(INVITATION_OPENED_SESSION_KEY, 'true');
             setIsSplashVisible(false);
-            setIsPreWeddingVisible(true);
           }}
         />
       ) : (
         <>
           <div className="butterfly-sky" aria-hidden="true">
-            {Array.from({ length: 9 }).map((_, index) => (
+            {Array.from({ length: 5 }).map((_, index) => (
               <span key={index} className="butterfly" style={{ animationDelay: `${index * 0.7}s` }} />
             ))}
           </div>
@@ -159,7 +147,6 @@ function WeddingInvitationApp() {
             <Countdown />
             <InvitationCard guestName={guestName} />
             <LocationMap />
-            <GiftMoneyQR initialGuestName={guestName} />
             <WishesGuestbook initialGuestName={guestName} />
             <Gallery />
             <GratitudeSection />

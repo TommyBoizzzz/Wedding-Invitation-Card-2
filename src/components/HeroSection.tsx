@@ -6,10 +6,9 @@ import {
   Heart,
   Sparkles,
   ArrowDown,
-  Gift,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
-import image01 from '../assets/images/wedding-hero.jpg';
+import heroimage from '../assets/images/optimized/wedding-hero.jpg';
 
 interface HeroSectionProps {
   guestName?: string;
@@ -173,11 +172,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ guestName = '' }) => {
             </a>
 
             <a
-              href="#gift"
+              href="#wishes"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-amber-200/40 bg-white/[0.04] px-7 py-3 font-khmer-body text-sm font-semibold text-amber-100 transition-all duration-300 hover:-translate-y-1 hover:border-amber-200 hover:bg-amber-200/10 sm:text-base"
             >
-              <Gift size={17} />
-              ជូនពរ និងចំណងដៃ
+              <Heart size={17} />
+              សារជូនពរ
             </a>
           </motion.div>
         </div>
@@ -194,8 +193,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ guestName = '' }) => {
           <div className="relative rounded-[2rem] border border-amber-200/50 bg-gradient-to-br from-amber-200/40 via-amber-500/10 to-amber-100/30 p-2 shadow-[0_25px_80px_rgba(0,0,0,0.35)] sm:p-3">
             <div className="relative overflow-hidden rounded-[1.5rem]">
               <img
-                src={image01}
+                src={heroimage}
                 alt="Heng Kimhor and Sorn Theara wedding"
+                fetchPriority="high"
+                decoding="async"
                 className="aspect-[4/5] w-full object-cover object-center transition-transform duration-1000 hover:scale-105"
               />
 

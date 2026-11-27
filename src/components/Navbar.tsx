@@ -5,7 +5,7 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
   return (
-    <header className="sticky top-0 z-40 bg-[#1f2d22]/80 backdrop-blur-md border-b border-amber-200/20">
+    <header className="sticky top-0 z-40 bg-[#1f2d22]/95 border-b border-amber-200/20">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single text element wordmark */}
         <a
@@ -27,9 +27,6 @@ export const Navbar: React.FC = () => {
           </a>
           <a href="#location" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
             ទីតាំង & ផែនទី
-          </a>
-          <a href="#gift" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
-            ចំណងដៃ KHQR
           </a>
           <a href="#wishes" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
             សារជូនពរ
@@ -79,13 +76,6 @@ export const Navbar: React.FC = () => {
             className="block py-1.5 text-sm font-medium text-stone-100 hover:text-white"
           >
             ទីតាំង & ផែនទី (Location)
-          </a>
-          <a
-            href="#gift"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block py-1.5 text-sm font-medium text-stone-100 hover:text-white"
-          >
-            បាញ់លុយចំណងដៃ KHQR
           </a>
           <a
             href="#wishes"

@@ -2,7 +2,7 @@ export interface PhotoItem {
   id: string;
   src: string;
   title: string;
-  category: 'traditional' | 'modern' | 'all';
+  category: 'traditional' | 'modern' | 'solo' | 'all';
   description: string;
   location: string;
 }

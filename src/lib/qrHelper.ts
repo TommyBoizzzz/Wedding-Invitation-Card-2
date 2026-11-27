@@ -18,39 +18,6 @@ export const WEDDING_LOCATION = {
   ]
 };
 
-// export const BANK_ACCOUNTS = {
-//   aba: {
-//     bankName: 'ABA BANK',
-//     accountName: 'PEOU NEANG',
-//     khrAccount: '012 459 616',
-//     usdAccount: '012 459 615',
-//     khqrString: 'https://link.payway.com.kh/khqr?account=012459615&name=PEOU%20NEANG&bank=ABA'
-//   },
-//   acleda: {
-//     bankName: 'ACLEDA BANK (អេស៊ីលីដា)',
-//     accountName: 'Heng Kimhor',
-//     accountNumber: '012 459 616',
-//     khqrString: 'https://link.acleda.com.kh/khqr?account=012459616&name=NEANG%20PEOU&bank=ACLEDA'
-//   }
-// };
-
-export const BANK_ACCOUNTS = {
-  aba: {
-    bankName: 'ABA BANK',
-    accountName: 'LLC Heng Kimhor',
-    khrAccount: '111 222 333',
-    usdAccount: '111 222 334',
-    khqrString: '1111111111111111111111111111111111111111111111111111111111111111'
-  },
-  acleda: {
-    bankName: 'ACLEDA BANK (អេស៊ីលីដា)',
-    accountName: 'LLC Heng Kimhor',
-    khrAccount: '111 222 333',
-    usdAccount: '111 222 334',
-    khqrString: '1111111111111111111111111111111111111111111111111111111111111111'
-  }
-};
-
 export async function generateQrDataUrl(text: string, options?: {
   width?: number;
   margin?: number;

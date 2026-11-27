@@ -10,14 +10,12 @@ import {
 import {
   clearAdminLoginFailures,
   deleteAllAdminData,
-  deleteGift,
   deleteGuest,
   deleteWish,
   importLegacyDatabase,
   initializeDatabase,
   isAdminLoginRateLimited,
-  LegacyDatabase,
-  listGifts,
+  type LegacyDatabase,
   listGuests,
   listWishes,
   recordAdminLoginFailure,
@@ -100,11 +98,11 @@ function getGuestDetails(body: JsonObject): GuestDetails | null {
 
 function isLegacyDatabase(value: unknown): value is LegacyDatabase {
   const data = getBody(value);
-  if (!data || !Array.isArray(data.gifts) || !Array.isArray(data.wishes)) {
+  if (!data || !Array.isArray(data.wishes)) {
     return false;
   }
   const guests = data.guests === undefined ? [] : data.guests;
-  if (!Array.isArray(guests) || data.gifts.length + data.wishes.length + guests.length > 250) return false;
+  if (!Array.isArray(guests) || data.wishes.length + guests.length > 250) return false;
 
   const validText = (text: unknown, maxLength: number, required = false) =>
     typeof text === 'string' &&
@@ -113,21 +111,7 @@ function isLegacyDatabase(value: unknown): value is LegacyDatabase {
   const validId = (id: unknown) =>
     typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
 
-  return data.gifts.every(row => {
-    const gift = getBody(row);
-    return Boolean(
-      gift &&
-      validId(gift.id) &&
-      validText(gift.sender_name, 120, true) &&
-      isOneOf(gift.bank, ['ABA', 'ACLEDA'] as const) &&
-      typeof gift.amount === 'number' &&
-      Number.isFinite(gift.amount) &&
-      gift.amount >= 0 &&
-      isOneOf(gift.currency, ['USD', 'KHR'] as const) &&
-      validText(gift.wish_message, 1000) &&
-      validText(gift.created_at, 40, true)
-    );
-  }) && data.wishes.every(row => {
+  return data.wishes.every(row => {
     const wish = getBody(row);
     return Boolean(
       wish &&
@@ -230,12 +214,11 @@ export default async function handler(req: VercelRequest, res: ApiResponse) {
           return json(res, 200, { deleted });
         }
         if (!requireMethod(req, res, 'GET')) return;
-        const [gifts, wishes, guests] = await Promise.all([
-          listGifts(),
+        const [wishes, guests] = await Promise.all([
           listWishes(),
           listGuests(),
         ]);
-        const data = { gifts, wishes, guests };
+        const data = { wishes, guests };
         if (path === 'admin/export') {
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
           res.setHeader(
@@ -258,7 +241,6 @@ export default async function handler(req: VercelRequest, res: ApiResponse) {
         }
         return json(res, 201, {
           imported: {
-            gifts: body.gifts.length,
             wishes: body.wishes.length,
             guests: body.guests?.length ?? 0,
           },
@@ -304,53 +286,21 @@ export default async function handler(req: VercelRequest, res: ApiResponse) {
         return json(res, 200, { updated: true });
       }
 
-      const adminRecordMatch = path.match(/^admin\/(gifts|wishes|guests)\/(\d+)$/);
+      const adminRecordMatch = path.match(/^admin\/(wishes|guests)\/(\d+)$/);
       if (adminRecordMatch) {
         if (!requireMethod(req, res, 'DELETE')) return;
         const id = Number(adminRecordMatch[2]);
         if (!Number.isSafeInteger(id) || id <= 0) {
           return json(res, 400, { error: 'Invalid record ID' });
         }
-        const deleted = adminRecordMatch[1] === 'gifts'
-          ? await deleteGift(id)
-          : adminRecordMatch[1] === 'wishes'
-            ? await deleteWish(id)
-            : await deleteGuest(id);
+        const deleted = adminRecordMatch[1] === 'wishes'
+          ? await deleteWish(id)
+          : await deleteGuest(id);
         if (!deleted) return json(res, 404, { error: 'Record not found' });
         return json(res, 200, { deleted: true });
       }
 
       return json(res, 404, { error: 'Not found' });
-    }
-
-    if (path === 'gifts') {
-      if (!requireMethod(req, res, 'POST')) return;
-      if (!body) return json(res, 400, { error: 'Invalid request body' });
-
-      const senderName = getString(body, 'sender_name', 120);
-      const wishMessage = getString(body, 'wish_message', 1000) ?? '';
-      const bank = body.bank;
-      const currency = body.currency;
-      const amount = body.amount === undefined ? 0 : body.amount;
-      if (
-        !senderName ||
-        !isOneOf(bank, ['ABA', 'ACLEDA'] as const) ||
-        !isOneOf(currency, ['USD', 'KHR'] as const) ||
-        typeof amount !== 'number' ||
-        !Number.isFinite(amount) ||
-        amount < 0 ||
-        amount > 100_000_000
-      ) {
-        return json(res, 400, { error: 'Invalid gift details' });
-      }
-
-      const db = await initializeDatabase();
-      await db.execute({
-        sql: `INSERT INTO gifts (sender_name, bank, amount, currency, wish_message, created_at)
-              VALUES (?, ?, ?, ?, ?, ?)`,
-        args: [senderName, bank, amount, currency, wishMessage, createdAt()],
-      });
-      return json(res, 201, { saved: true });
     }
 
     if (path === 'wishes') {

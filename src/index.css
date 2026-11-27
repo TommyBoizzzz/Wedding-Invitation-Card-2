@@ -397,10 +397,6 @@
      This avoids conflicting transform animations. */
   animation: butterfly-flight 12s ease-in-out infinite alternate;
 
-  filter: drop-shadow(
-    0 0 8px rgba(255, 255, 255, 0.28)
-  );
-  will-change: transform;
 }
 
 .butterfly::before,

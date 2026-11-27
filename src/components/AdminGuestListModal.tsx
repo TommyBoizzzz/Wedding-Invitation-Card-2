@@ -10,7 +10,6 @@ import {
   Trash2,
   Plus,
   UsersRound,
-  Gift,
   MessageSquareHeart,
   Link2,
   ArrowLeft,
@@ -24,7 +23,6 @@ import {
   ApiError,
   deleteAdminRecord,
   deleteAllAdminData,
-  GiftRecord,
   GuestRecord,
   importLegacyDatabase,
   loginAdmin,
@@ -34,16 +32,6 @@ import {
   GUEST_HONORIFICS,
   formatGuestName,
 } from '../lib/sqlite';
-
-function parseLegacyBank(value: unknown): GiftRecord['bank'] {
-  if (value === 'ABA' || value === 'ACLEDA') return value;
-  throw new Error('The SQLite backup contains an invalid bank.');
-}
-
-function parseLegacyCurrency(value: unknown): GiftRecord['currency'] {
-  if (value === 'USD' || value === 'KHR') return value;
-  throw new Error('The SQLite backup contains an invalid currency.');
-}
 
 function csvCell(value: unknown): string {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;
@@ -66,8 +54,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
   const [checkingSession, setCheckingSession] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'guests' | 'gifts' | 'wishes'>('guests');
-  const [gifts, setGifts] = useState<GiftRecord[]>([]);
+  const [activeTab, setActiveTab] = useState<'guests' | 'wishes'>('guests');
   const [wishes, setWishes] = useState<WishRecord[]>([]);
   const [guests, setGuests] = useState<GuestRecord[]>([]);
   const [guestForm, setGuestForm] = useState({
@@ -187,7 +174,6 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     setAdminError('');
     try {
       const data = await getAdminDatabase();
-      setGifts(data.gifts);
       setWishes(data.wishes);
       setGuests(data.guests);
     } catch (err) {
@@ -222,8 +208,8 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     }
   };
 
-  const handleDeleteRecord = async (type: 'gifts' | 'wishes' | 'guests', id: number, name: string) => {
-    const recordType = type === 'gifts' ? 'ចំណងដៃ' : type === 'wishes' ? 'សារជូនពរ' : 'បញ្ជីភ្ញៀវ';
+  const handleDeleteRecord = async (type: 'wishes' | 'guests', id: number, name: string) => {
+    const recordType = type === 'wishes' ? 'សារជូនពរ' : 'បញ្ជីភ្ញៀវ';
     if (!window.confirm(`តើអ្នកប្រាកដថាចង់លុប ${recordType} របស់ ${name} មែនទេ? ការលុបនេះមិនអាចត្រឡប់វិញបានទេ។`)) return;
 
     setDeleting(true);
@@ -275,16 +261,16 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
   };
 
   const handleDeleteAllData = async () => {
-    const total = gifts.length + wishes.length;
+    const total = wishes.length;
     if (total === 0) return;
-    if (!window.confirm(`តើអ្នកប្រាកដថាចង់លុបទិន្នន័យចំណងដៃ និងសារជូនពរទាំង ${total} កំណត់ត្រាមែនទេ? ការលុបនេះមិនអាចត្រឡប់វិញបានទេ។`)) return;
+    if (!window.confirm(`តើអ្នកប្រាកដថាចង់លុបសារជូនពរទាំង ${total} កំណត់ត្រាមែនទេ? ការលុបនេះមិនអាចត្រឡប់វិញបានទេ។`)) return;
 
     setDeleting(true);
     setAdminError('');
     setAdminNotice('');
     try {
       const deleted = await deleteAllAdminData();
-      setAdminNotice(`បានលុបទិន្នន័យចំណងដៃ ${deleted.gifts} និងសារជូនពរ ${deleted.wishes} កំណត់ត្រារួចរាល់។`);
+      setAdminNotice(`បានលុបសារជូនពរ ${deleted.wishes} កំណត់ត្រារួចរាល់។`);
       await loadData();
     } catch (err) {
       console.error('Failed to clear admin data:', err);
@@ -312,17 +298,6 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
         return result?.[0]?.values ?? [];
       };
       const data = {
-        gifts: readTable(
-          'SELECT id, sender_name, bank, amount, currency, wish_message, created_at FROM gifts ORDER BY id',
-        ).map(([id, senderName, bank, amount, currency, wishMessage, createdAt]) => ({
-          id: Number(id),
-          sender_name: String(senderName ?? ''),
-          bank: parseLegacyBank(bank),
-          amount: Number(amount ?? 0),
-          currency: parseLegacyCurrency(currency),
-          wish_message: String(wishMessage ?? ''),
-          created_at: String(createdAt ?? ''),
-        })),
         wishes: readTable(
           'SELECT id, sender_name, relationship, message, hearts, created_at FROM wishes ORDER BY id',
         ).map(([id, senderName, relationship, message, hearts, createdAt]) => ({
@@ -351,21 +326,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
   };
 
   const handleExportCSV = () => {
-    if (activeTab === 'gifts') {
-      const header = 'ID,ឈ្មោះអ្នកជូន,ធនាគារ,ចំនួនទឹកប្រាក់,រូបិយប័ណ្ណ,ពាក្យជូនពរ,កាលបរិច្ឆេទ\n';
-      const rows = gifts.map(g =>
-        [g.id, g.sender_name, g.bank, g.amount || '', g.currency, g.wish_message, g.created_at].map(csvCell).join(',')
-      ).join('\n');
-      const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `wedding_gifts_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    } else if (activeTab === 'wishes') {
+    if (activeTab === 'wishes') {
       const header = 'ID,ឈ្មោះអ្នកជូនពរ,ទំនាក់ទំនង,សារ,បេះដូង,កាលបរិច្ឆេទ\n';
       const rows = wishes.map(w =>
         [w.id, w.sender_name, w.relationship, w.message, w.hearts, w.created_at].map(csvCell).join(',')
@@ -422,7 +383,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
           <p className="text-xs text-stone-500 mt-1 mb-5">
             {checkingSession
               ? 'កំពុងផ្ទៀងផ្ទាត់សម័យ Admin...'
-                : 'សូមបញ្ចូល PIN ដើម្បីគ្រប់គ្រងបញ្ជីភ្ញៀវ ចំណងដៃ និងសារជូនពរ។ ការចូលនឹងត្រូវចងចាំក្នុង browser នេះ រហូតដល់ចេញពី Admin។'}
+                : 'សូមបញ្ចូល PIN ដើម្បីគ្រប់គ្រងបញ្ជីភ្ញៀវ និងសារជូនពរ។ ការចូលនឹងត្រូវចងចាំក្នុង browser នេះ រហូតដល់ចេញពី Admin។'}
           </p>
 
           {adminError && (
@@ -467,9 +428,6 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
     );
   }
 
-  const filteredGifts = gifts.filter(g =>
-    g.sender_name.toLowerCase().includes(search.toLowerCase())
-  );
   const filteredWishes = wishes.filter(w =>
     w.sender_name.toLowerCase().includes(search.toLowerCase()) ||
     w.message.toLowerCase().includes(search.toLowerCase())
@@ -514,20 +472,6 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
               <UsersRound className={`h-4 w-4 ${activeTab === 'guests' ? 'text-amber-200' : 'text-stone-400'}`} />
               <span className="flex-1">Guests</span>
               <span className={`rounded-full px-2 py-0.5 text-[10px] ${activeTab === 'guests' ? 'bg-amber-200/10 text-amber-100' : 'bg-white/5 text-stone-400'}`}>{guests.length}</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('gifts')}
-              type="button"
-              aria-current={activeTab === 'gifts' ? 'page' : undefined}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
-                activeTab === 'gifts'
-                  ? 'bg-white/10 font-semibold text-white shadow-inner ring-1 ring-white/10'
-                  : 'text-stone-300 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <Gift className={`h-4 w-4 ${activeTab === 'gifts' ? 'text-amber-200' : 'text-stone-400'}`} />
-              <span className="flex-1">Wedding gifts</span>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] ${activeTab === 'gifts' ? 'bg-amber-200/10 text-amber-100' : 'bg-white/5 text-stone-400'}`}>{gifts.length}</span>
             </button>
             <button
               onClick={() => setActiveTab('wishes')}
@@ -575,13 +519,13 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                 ? 'text-lg font-bold tracking-tight text-stone-900 sm:text-xl'
                 : 'text-base sm:text-lg font-bold text-amber-950 font-khmer-title'}>
                 {pageMode
-                  ? activeTab === 'guests' ? 'Guest management' : activeTab === 'gifts' ? 'Wedding gifts' : 'Wedding wishes'
+                  ? activeTab === 'guests' ? 'Guest management' : 'Wedding wishes'
                   : 'ប្រព័ន្ធគ្រប់គ្រងភ្ញៀវ & SQLite Database'}
               </h3>
               <p className={pageMode ? 'mt-0.5 text-xs text-stone-500 sm:text-sm' : 'mt-0.5 text-xs text-stone-500'}>
                 {pageMode
-                  ? activeTab === 'guests' ? 'Manage your invited guests and invitation links.' : activeTab === 'gifts' ? 'Review and manage wedding gifts.' : 'Review wishes shared by your guests.'
-                  : 'សម្រាប់ម្ចាស់ដើមការពិនិត្យទិន្នន័យភ្ញៀវ ចំណងដៃ និងសារជូនពរ'}
+                  ? activeTab === 'guests' ? 'Manage your invited guests and invitation links.' : 'Review wishes shared by your guests.'
+                  : 'សម្រាប់ម្ចាស់ដើមការពិនិត្យទិន្នន័យភ្ញៀវ និងសារជូនពរ'}
               </p>
             </div>
           </div>
@@ -620,14 +564,10 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
 
         {/* Subheader Toolbar */}
         {pageMode && (
-          <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-5 pt-7 sm:grid-cols-3 sm:px-8 lg:px-12">
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-4 px-5 pt-7 sm:grid-cols-2 sm:px-8 lg:px-12">
             <div className="group flex min-h-28 w-full items-center gap-4 rounded-2xl border border-emerald-100/80 bg-white/90 p-5 shadow-[0_8px_24px_rgba(27,48,35,0.055)] transition hover:-translate-y-0.5 hover:shadow-md">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100/70 text-emerald-800 ring-1 ring-emerald-800/5"><UsersRound className="h-5 w-5" /></span>
               <div><p className="text-xs font-medium text-stone-500">Guest records</p><p className="mt-0.5 text-3xl font-bold tracking-tight text-[#1f3528]">{guests.length}</p></div>
-            </div>
-            <div className="group flex min-h-28 w-full items-center gap-4 rounded-2xl border border-amber-100/90 bg-white/90 p-5 shadow-[0_8px_24px_rgba(27,48,35,0.055)] transition hover:-translate-y-0.5 hover:shadow-md">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/70 text-amber-800 ring-1 ring-amber-800/5"><Gift className="h-5 w-5" /></span>
-              <div><p className="text-xs font-medium text-stone-500">Wedding gifts</p><p className="mt-0.5 text-3xl font-bold tracking-tight text-[#1f3528]">{gifts.length}</p></div>
             </div>
             <div className="group flex min-h-28 w-full items-center gap-4 rounded-2xl border border-rose-100/90 bg-white/90 p-5 shadow-[0_8px_24px_rgba(27,48,35,0.055)] transition hover:-translate-y-0.5 hover:shadow-md">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-50 to-rose-100/70 text-rose-700 ring-1 ring-rose-700/5"><MessageSquareHeart className="h-5 w-5" /></span>
@@ -654,17 +594,6 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
               }`}
             >
               ភ្ញៀវ ({guests.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('gifts')}
-              type="button"
-              className={`px-3 py-2 text-xs font-semibold rounded-xl transition-colors cursor-pointer ${
-                activeTab === 'gifts'
-                  ? pageMode ? 'bg-[#1f3528] text-white shadow-md shadow-[#1f3528]/15' : 'bg-amber-700 text-white'
-                  : pageMode ? 'bg-stone-100/80 text-stone-600 hover:bg-stone-200' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-              }`}
-            >
-              បញ្ជីចំណងដៃ ({gifts.length})
             </button>
             <button
               onClick={() => setActiveTab('wishes')}
@@ -734,7 +663,7 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
             <button
               onClick={() => void handleDeleteAllData()}
               type="button"
-              disabled={deleting || gifts.length + wishes.length === 0}
+              disabled={deleting || wishes.length === 0}
               className={pageMode
                 ? 'inline-flex items-center gap-1.5 rounded-xl border border-rose-200/80 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 shadow-sm transition hover:border-rose-300 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50'
                 : 'inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-lg text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50'}
@@ -798,58 +727,6 @@ export const AdminGuestListModal: React.FC<AdminGuestListModalProps> = ({
                 ព្យាយាមម្ដងទៀត
               </button>
             </div>
-          ) : activeTab === 'gifts' ? (
-            filteredGifts.length === 0 ? (
-              <div className="py-12 text-center text-xs text-stone-500">
-                ពុំទាន់មានកំណត់ត្រាចំណងដៃនៅឡើយទេ។
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-stone-200 text-stone-500 font-semibold">
-                      <th className="py-2 px-3">#</th>
-                      <th className="py-2 px-3">ឈ្មោះអ្នកជូន</th>
-                      <th className="py-2 px-3">ធនាគារ</th>
-                      <th className="py-2 px-3">ចំនួនទឹកប្រាក់</th>
-                      <th className="py-2 px-3">ពាក្យជូនពរ</th>
-                      <th className="py-2 px-3">កាលបរិច្ឆេទ</th>
-                      <th className="py-2 px-3">សកម្មភាព</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100">
-                    {filteredGifts.map(gift => (
-                      <tr key={gift.id} className="hover:bg-stone-50">
-                        <td className="py-2.5 px-3 font-cinzel text-stone-400">{gift.id}</td>
-                        <td className="py-2.5 px-3 font-bold text-stone-900">{gift.sender_name}</td>
-                        <td className="py-2.5 px-3 font-semibold text-stone-700">{gift.bank}</td>
-                        <td className="py-2.5 px-3 font-cinzel font-bold text-amber-900">
-                          {gift.amount ? `${gift.currency === 'USD' ? '$' : ''}${gift.amount} ${gift.currency === 'KHR' ? '៛' : ''}` : '-'}
-                        </td>
-                        <td className="py-2.5 px-3 text-stone-600 max-w-sm truncate" title={gift.wish_message}>
-                          {gift.wish_message || '-'}
-                        </td>
-                        <td className="py-2.5 px-3 font-cinzel text-stone-400 whitespace-nowrap">
-                          {gift.created_at.split(' ')[0]}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <button
-                            onClick={() => void handleDeleteRecord('gifts', gift.id, gift.sender_name)}
-                            type="button"
-                            disabled={deleting}
-                            aria-label={`លុបចំណងដៃរបស់ ${gift.sender_name}`}
-                            title="លុបកំណត់ត្រានេះ"
-                            className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
           ) : activeTab === 'wishes' ? (
             filteredWishes.length === 0 ? (
               <div className="py-12 text-center text-xs text-stone-500">

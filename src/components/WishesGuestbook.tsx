@@ -464,21 +464,12 @@ export const WishesGuestbook: React.FC<WishesGuestbookProps> = ({
             </div>
           ) : (
             <div className="max-h-[650px] space-y-3 overflow-y-auto overscroll-contain pr-1 sm:space-y-4 sm:pr-2">
-              <AnimatePresence initial={false}>
-                {wishes.map((wish, index) => {
+              {wishes.map((wish) => {
                   const isLiked = likedIds.has(wish.id);
 
                   return (
-                    <motion.article
+                    <article
                       key={wish.id}
-                      layout
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      transition={{
-                        duration: 0.3,
-                        delay: Math.min(index * 0.04, 0.2),
-                      }}
                       className="group relative overflow-hidden rounded-2xl border border-amber-100/10 bg-gradient-to-br from-[#21372b]/95 to-[#172d22]/95 p-4 shadow-lg shadow-black/10 transition-colors duration-300 hover:border-amber-200/30 sm:p-5"
                     >
                       <div className="pointer-events-none absolute right-0 top-0 h-24 w-24 rounded-full bg-amber-300/[0.035] blur-2xl transition-colors group-hover:bg-amber-300/[0.08]" />
@@ -555,10 +546,9 @@ export const WishesGuestbook: React.FC<WishesGuestbookProps> = ({
                         <Heart className="h-3 w-3 text-amber-300/70" />
                         <span>ផ្ញើដោយក្តីស្រឡាញ់</span>
                       </div>
-                    </motion.article>
+                    </article>
                   );
                 })}
-              </AnimatePresence>
             </div>
           )}
         </motion.div>

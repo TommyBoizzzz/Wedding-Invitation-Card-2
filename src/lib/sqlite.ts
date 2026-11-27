@@ -7,16 +7,6 @@ export interface WishRecord {
   created_at: string;
 }
 
-export interface GiftRecord {
-  id: number;
-  sender_name: string;
-  bank: 'ABA' | 'ACLEDA';
-  amount?: number;
-  currency: 'USD' | 'KHR';
-  wish_message: string;
-  created_at: string;
-}
-
 export interface GuestRecord {
   id: number;
   name: string;
@@ -46,7 +36,6 @@ export function formatGuestName(guest: Pick<GuestRecord, 'name' | 'honorific'>):
 }
 
 export interface AdminDatabaseExport {
-  gifts: GiftRecord[];
   wishes: WishRecord[];
   guests: GuestRecord[];
 }
@@ -94,20 +83,6 @@ export async function incrementWishHearts(id: number): Promise<number> {
   return result.hearts;
 }
 
-export async function addGift(params: {
-  sender_name: string;
-  bank: 'ABA' | 'ACLEDA';
-  amount?: number;
-  currency: 'USD' | 'KHR';
-  wish_message?: string;
-}): Promise<boolean> {
-  await request('/api/gifts', { method: 'POST', body: JSON.stringify({
-    ...params,
-    wish_message: params.wish_message ?? '',
-  }) });
-  return true;
-}
-
 export async function loginAdmin(pin: string): Promise<void> {
   await request('/api/admin/login', { method: 'POST', body: JSON.stringify({ pin }) });
 }
@@ -153,17 +128,17 @@ export async function exportAdminDatabase(): Promise<AdminDatabaseExport> {
 }
 
 export async function importLegacyDatabase(
-  data: Omit<AdminDatabaseExport, 'guests'> & { guests?: GuestRecord[] },
+  data: Pick<AdminDatabaseExport, 'wishes'> & { guests?: GuestRecord[] },
 ): Promise<void> {
   await request('/api/admin/import', { method: 'POST', body: JSON.stringify(data) });
 }
 
-export async function deleteAdminRecord(type: 'gifts' | 'wishes' | 'guests', id: number): Promise<void> {
+export async function deleteAdminRecord(type: 'wishes' | 'guests', id: number): Promise<void> {
   await request(`/api/admin/${type}/${id}`, { method: 'DELETE' });
 }
 
-export async function deleteAllAdminData(): Promise<{ gifts: number; wishes: number }> {
-  const result = await request<{ deleted: { gifts: number; wishes: number } }>('/api/admin/data', {
+export async function deleteAllAdminData(): Promise<{ wishes: number }> {
+  const result = await request<{ deleted: { wishes: number } }>('/api/admin/data', {
     method: 'DELETE',
   });
   return result.deleted;

@@ -13,15 +13,6 @@ export interface LegacyDatabase {
     notes: string;
     created_at: string;
   }>;
-  gifts: Array<{
-    id: number;
-    sender_name: string;
-    bank: 'ABA' | 'ACLEDA';
-    amount: number;
-    currency: 'USD' | 'KHR';
-    wish_message: string;
-    created_at: string;
-  }>;
   wishes: Array<{
     id: number;
     sender_name: string;
@@ -51,21 +42,13 @@ export async function initializeDatabase(): Promise<Client> {
     initialization = (async () => {
       await db.batch([
         'DROP TABLE IF EXISTS rsvps',
+        'DROP TABLE IF EXISTS gifts',
         `CREATE TABLE IF NOT EXISTS wishes (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           sender_name TEXT NOT NULL,
           relationship TEXT NOT NULL DEFAULT 'មិត្តភក្តិ',
           message TEXT NOT NULL,
           hearts INTEGER NOT NULL DEFAULT 1,
-          created_at TEXT NOT NULL
-        )`,
-        `CREATE TABLE IF NOT EXISTS gifts (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          sender_name TEXT NOT NULL,
-          bank TEXT NOT NULL CHECK (bank IN ('ABA', 'ACLEDA')),
-          amount REAL NOT NULL DEFAULT 0,
-          currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD', 'KHR')),
-          wish_message TEXT NOT NULL DEFAULT '',
           created_at TEXT NOT NULL
         )`,
         `CREATE TABLE IF NOT EXISTS guests (
@@ -108,17 +91,10 @@ export async function importLegacyDatabase(data: LegacyDatabase, importToken: st
       sql: `INSERT INTO app_metadata (key, value)
             SELECT 'legacy_import', ?
             WHERE NOT EXISTS (SELECT 1 FROM app_metadata WHERE key = 'legacy_import')
-              AND NOT EXISTS (SELECT 1 FROM gifts)
               AND NOT EXISTS (SELECT 1 FROM wishes)
               AND NOT EXISTS (SELECT 1 FROM guests)`,
       args: [importToken],
     },
-    ...data.gifts.map(row => ({
-      sql: `INSERT INTO gifts (id, sender_name, bank, amount, currency, wish_message, created_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?
-            WHERE EXISTS (SELECT 1 FROM app_metadata WHERE key = 'legacy_import' AND value = ?)`,
-      args: [row.id, row.sender_name, row.bank, row.amount, row.currency, row.wish_message, row.created_at, importToken],
-    })),
     ...data.wishes.map(row => ({
       sql: `INSERT INTO wishes (id, sender_name, relationship, message, hearts, created_at)
             SELECT ?, ?, ?, ?, ?, ?
@@ -200,22 +176,6 @@ function numeric(row: Row, key: string): number {
   return Number(row[key] ?? 0);
 }
 
-export async function listGifts() {
-  const db = await initializeDatabase();
-  const result = await db.execute(
-    'SELECT id, sender_name, bank, amount, currency, wish_message, created_at FROM gifts ORDER BY id DESC',
-  );
-  return result.rows.map(row => ({
-    id: numeric(row, 'id'),
-    sender_name: text(row, 'sender_name'),
-    bank: text(row, 'bank'),
-    amount: numeric(row, 'amount'),
-    currency: text(row, 'currency'),
-    wish_message: text(row, 'wish_message'),
-    created_at: text(row, 'created_at'),
-  }));
-}
-
 export async function listWishes() {
   const db = await initializeDatabase();
   const result = await db.execute(
@@ -265,26 +225,16 @@ export async function updateGuest(
   return result.rowsAffected > 0;
 }
 
-export async function deleteGift(id: number): Promise<boolean> {
-  const db = await initializeDatabase();
-  const result = await db.execute({ sql: 'DELETE FROM gifts WHERE id = ?', args: [id] });
-  return result.rowsAffected > 0;
-}
-
 export async function deleteWish(id: number): Promise<boolean> {
   const db = await initializeDatabase();
   const result = await db.execute({ sql: 'DELETE FROM wishes WHERE id = ?', args: [id] });
   return result.rowsAffected > 0;
 }
 
-export async function deleteAllAdminData(): Promise<{ gifts: number; wishes: number }> {
+export async function deleteAllAdminData(): Promise<{ wishes: number }> {
   const db = await initializeDatabase();
-  const results = await db.batch([
-    'DELETE FROM gifts',
-    'DELETE FROM wishes',
-  ], 'write');
+  const results = await db.batch(['DELETE FROM wishes'], 'write');
   return {
-    gifts: Number(results[0].rowsAffected),
-    wishes: Number(results[1].rowsAffected),
+    wishes: Number(results[0].rowsAffected),
   };
 }

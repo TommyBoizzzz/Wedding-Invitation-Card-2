@@ -10,73 +10,67 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { PhotoItem } from '../types/wedding';
 
-import image01 from '../assets/images/wedding-hero.jpg';
-import image02 from '../assets/images/image_02.jpg';
-import image03 from '../assets/images/image_03.jpg';
-import image04 from '../assets/images/image_04.jpg';
-import image05 from '../assets/images/image_05.jpg';
-import image06 from '../assets/images/image_06.jpg';
-import image07 from '../assets/images/image_07.jpg';
-import image08 from '../assets/images/image_08.jpg';
+import image01 from '../assets/images/optimized/image_01.jpg';
+import image02 from '../assets/images/optimized/image_02.jpg';
+import image03 from '../assets/images/optimized/image_03.jpg';
+import image04 from '../assets/images/optimized/image_04.jpg';
+import image05 from '../assets/images/optimized/image_05.jpg';
+import image06 from '../assets/images/optimized/image_06.jpg';
+import image07 from '../assets/images/optimized/image_07.jpg';
+import image08 from '../assets/images/optimized/image_08.jpg';
 
 const WEDDING_PHOTOS: PhotoItem[] = [
   {
     id: 'photo-1',
     src: image01,
-    title: 'សិរីសួស្តីក្នុងឈុតមង្គលការបុរាណខ្មែរ',
-    category: 'traditional',
-    description:
-      'កូនកំលោះ ហេង គីមហ៊ និង កូនក្រមុំ សន ធារ៉ា ក្នុងសម្លៀកបំពាក់ប្រពៃណីពណ៌មាសដ៏ប្រណិត នៅមុខប្រាសាទអង្គរវត្ត',
+    title: 'សម្រស់ស្រទន់ក្នុងឈុតបុរាណខ្មែរ',
+    category: 'solo',
+    description:'កូនក្រមុំក្នុងសម្លៀកបំពាក់ប្រពៃណីខ្មែរពណ៌ត្នោតលាយខៀវ កាន់ឆ័ត្របុរាណនៅក្នុងផ្ទះឈើយ៉ាងប្រណិត',
     location: 'Phnom Penh, Cambodia',
   },
   {
     id: 'photo-2',
     src: image02,
-    title: 'ស្នាមញញឹមនៃសេចក្ដីសុខ និងមកុដមាស',
-    category: 'traditional',
-    description:
-      'រូបថតជិតនៃគូស្នេហ៍ដ៏ផ្អែមល្ហែម គ្រងមកុដមង្គលការ និងគ្រឿងអលង្ការមាសក្បាច់បុរាណ',
+    title: 'ភាពអង់អាចក្នុងសម្លៀកបំពាក់ប្រពៃណីខ្មែរ',
+    category: 'solo',
+    description:'កូនកំលោះក្នុងឈុតប្រពៃណីខ្មែរពណ៌ត្នោត កាន់ឈើច្រត់នៅនៅក្នុងផ្ទះឈើយ៉ាងប្រណិត',
     location: 'Phnom Penh, Cambodia',
   },
   {
     id: 'photo-3',
-    src: image04,
-    title: 'ក្រោមម្លប់ឆត្រមាស តាមផ្លូវស្ពានបុរាណ',
+    src: image03,
+    title: 'ភាពថ្លៃថ្នូរនៃគូស្វាមីភរិយាក្នុងឈុតប្រពៃណីខ្មែរ',
     category: 'traditional',
-    description:
-      'កូនកំលោះបាំងឆត្រមាសការពារកូនក្រមុំ ដើរកាត់ស្ពានហាលបុរាណថ្មភក់ ពោរពេញដោយភាពកក់ក្តៅ',
+    description:'កូនកំលោះ និងកូនក្រមុំក្នុងសម្លៀកបំពាក់ប្រពៃណីខ្មែរពណ៌ត្នោត ឈរកៀកគ្នានៅមុខជញ្ជាំងនៅក្នុងផ្ទះឈើយ៉ាងប្រណិត',
     location: 'Phnom Penh, Cambodia',
   },
   {
     id: 'photo-4',
-    src: image07,
-    title: 'ស្នេហាបែបសម័យទំនើបដ៏ស្រស់បំព្រង',
-    category: 'modern',
-    description:
-      'កូនកំលោះក្នុងឈុតអាវធំពណ៌ខៀវ និងកូនក្រមុំក្នុងរ៉ូបសដ៏ស្រស់ស្អាត',
+    src: image04,
+    title: 'ក្តីស្រឡាញ់ និងភាពផ្អែមល្ហែមបែបប្រពៃណីខ្មែរ',
+    category: 'traditional',
+    description:'កូនកំលោះ និងកូនក្រមុំក្នុងឈុតបុរាណខ្មែរពណ៌ត្នោត អង្គុយកៀកកើយគ្នាយ៉ាងកក់ក្តៅ',
     location: 'Phnom Penh, Cambodia',
   },
   {
     id: 'photo-5',
     src: image05,
-    title: 'ក្ដីស្នេហ៍អមតៈ កណ្តាលធម្មជាតិបៃតង',
-    category: 'modern',
-    description:
-      'ឈរផ្អែកខ្នងគ្នាទៅវិញទៅមក ឆ្លុះបញ្ចាំងពីការជឿជាក់ និងការគាំទ្រគ្នាក្នុងជីវិតអាពាហ៍ពិពាហ៍',
+    title: 'ចំណងដៃ និងក្តីសុខនៃគូអនាគត',
+    category: 'traditional',
+    description:'កូនកំលោះ និងកូនក្រមុំចាប់ដៃគ្នាយ៉ាងកក់ក្តៅក្នុងឈុតប្រពៃណីខ្មែរ',
     location: 'Phnom Penh, Cambodia',
   },
   {
     id: 'photo-6',
     src: image06,
-    title: 'ទេសភាពស្ពានហាលអង្គរវត្ត ពេលព្រឹកព្រលឹម',
+    title: 'ភាពរុងរឿងក្នុងឈុតមង្គលការបុរាណខ្មែរ',
     category: 'traditional',
-    description:
-      'ទិដ្ឋភាពដ៏អស្ចារ្យនៃប្រាសាទអង្គរវត្ត និងការតុបតែងលម្អផ្កាឈូកសម្រាប់ពិធីសិរីមង្គល',
+    description:'កូនកំលោះ និងកូនក្រមុំ កាន់កម្រងផ្កាឈរកៀកគ្នា',
     location: 'Phnom Penh, Cambodia',
   },
   {
     id: 'photo-7',
-    src: image03,
+    src: image07,
     title: 'អនុស្សាវរីយ៍ដ៏មានន័យនៃថ្ងៃមង្គលការ',
     category: 'traditional',
     description:
@@ -86,15 +80,15 @@ const WEDDING_PHOTOS: PhotoItem[] = [
   {
     id: 'photo-8',
     src: image08,
-    title: 'ក្ដីស្រឡាញ់ និងសុភមង្គលជារៀងរហូត',
+    title: 'ក្រសែភ្នែកនៃសេចក្ដីស្រឡាញ់',
     category: 'traditional',
     description:
-      'អនុស្សាវរីយ៍ដ៏ពិសេសនៃគូស្នេហ៍ ក្នុងឱកាសចាប់ផ្ដើមជីវិតគ្រួសារថ្មី',
+      'កូនកំលោះ និងកូនក្រមុំក្នុងឈុតប្រពៃណីខ្មែរ សម្លឹងមើលគ្នាដោយក្តីស្រឡាញ់ក្នុងបរិយាកាសពន្លឺភ្លើងដ៏ស្រទន់',
     location: 'Phnom Penh, Cambodia',
   },
 ];
 
-type GalleryFilter = 'all' | 'traditional' | 'modern';
+type GalleryFilter = 'all' | 'traditional' | 'solo';
 
 export const Gallery: React.FC = () => {
   const [filter, setFilter] = useState<GalleryFilter>('all');
@@ -248,9 +242,9 @@ export const Gallery: React.FC = () => {
                 label: 'ឈុតបុរាណខ្មែរ',
               },
               {
-                value: 'modern',
-                label: 'ឈុតសម័យទំនើប',
-              },
+                value: 'solo',
+                label: 'រូបថតម្នាក់ឯង',
+              },​
             ] as const
           ).map((item) => {
             const isActive = filter === item.value;
